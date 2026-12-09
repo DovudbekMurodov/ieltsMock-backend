@@ -18,6 +18,7 @@ app_name = "api"
 urlpatterns = [
     path("auth/", include("config.auth_urls")),
     path("attempts/", include("config.attempt_urls")),
+    path("course/", include("apps.courses.urls")),
     path("events/", analytics_views.record_event, name="event-record"),
     path("me/progress/", analytics_progress.my_progress, name="my-progress"),
     path("tests/", content_views.test_list, name="test-list"),

@@ -1,0 +1,24 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Kurs kontenti import{% endblock %}
+{% block eyebrow %}<a href="{% url 'dashboard:course-panel' %}" class="text-sm text-gray-400 hover:text-coral-600">← EnglishUp</a>{% endblock %}
+{% block heading %}Kurs kontentini import qilish{% endblock %}
+{% block subheading %}
+  <p class="text-gray-500">a2_content.json formatidagi fayl. Qayta import qilish mavjud unitlarni yangilaydi, dublikat yaratmaydi; o'quvchilar progressi saqlanadi.</p>
+{% endblock %}
+
+{% block content %}
+<div class="card p-6 max-w-2xl">
+  {% if problems %}
+    <div class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+      <ul class="list-disc pl-5 space-y-1">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+  <form method="post" enctype="multipart/form-data" class="space-y-4">
+    {% csrf_token %}
+    <input type="file" name="file" accept="application/json,.json" class="block text-sm">
+    <p class="text-xs text-gray-400">Faylni GitHub repo'ga qo'shmang: ichida to'g'ri javoblar bor, repo esa ochiq.</p>
+    <button class="btn-primary btn-md">Import qilish</button>
+  </form>
+  <p class="mt-6 text-xs text-gray-400">mp3 biriktirish: Audio bo'limiga yuklang, keyin Django admin → Listenings → unit → Audio.</p>
+</div>
+{% endblock %}

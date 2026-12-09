@@ -2,6 +2,7 @@ from django.urls import reverse
 
 from apps.content.enums import Skill
 from apps.content.models import AudioAsset, Test
+from apps.courses.models import Enrollment, EnrollmentStatus
 from apps.speaking.models import SpeakingTopic
 from apps.vocabulary.models import VocabularySection
 from apps.writing.models import WritingSubmission, WritingTask
@@ -60,6 +61,16 @@ def build_nav(request):
         {"divider": "People"},
         item("Students", "dashboard:user-list", "○"),
         item("Attempts", "dashboard:attempt-list", "◑"),
+        {"divider": "EnglishUp"},
+        item(
+            "Course panel",
+            "dashboard:course-panel",
+            "\u25c6",
+            # Blocked students waiting for the teacher, not the class size.
+            Enrollment.objects.filter(is_active=True, status=EnrollmentStatus.BLOCKED).count()
+            or None,
+        ),
+        item("Course import", "dashboard:course-import", "\u21e7"),
         {"divider": "Settings"},
         item("Band scales", "dashboard:band-scale-list", "▣"),
     ]

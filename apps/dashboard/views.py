@@ -13,6 +13,7 @@ from apps.attempts.models import AttemptStatus, TestAttempt
 from apps.common.models import PublishStatus
 from apps.content.enums import Skill
 from apps.content.models import Question, Test
+from apps.courses.dashboard_views import access_context as course_access_context
 from apps.grading.models import BandScale
 from apps.speaking.models import SpeakingTopic
 from apps.vocabulary.models import VocabularySection, VocabularyWord
@@ -234,7 +235,13 @@ def user_detail(request, pk):
     return render(
         request,
         "dashboard/user_detail.html",
-        page_context(request, student=student, attempts=attempts[:50], trend=trend),
+        page_context(
+            request,
+            student=student,
+            attempts=attempts[:50],
+            trend=trend,
+            **course_access_context(student),
+        ),
     )
 
 

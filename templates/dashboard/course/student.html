@@ -1,0 +1,92 @@
+{% extends "dashboard/base.html" %}
+{% load charts %}
+{% block title %}{{ student.email }} · EnglishUp{% endblock %}
+{% block eyebrow %}
+  <a href="{% url 'dashboard:course-panel' %}?level={{ enrollment.level.code }}" class="text-sm text-gray-400 hover:text-coral-600">← EnglishUp</a>
+{% endblock %}
+{% block heading %}{{ student.get_full_name|default:student.email }}{% endblock %}
+{% block subheading %}
+  <p class="text-gray-500">
+    {{ student.email }} · {{ enrollment.level.code }} {{ enrollment.level.title }}
+    · jami chiqishlar: {{ enrollment.leaves_count }}
+    {% if not enrollment.is_active %} · <span class="text-red-600">ruxsat o'chirilgan</span>{% endif %}
+    {% if enrollment.is_blocked %} · <span class="text-red-600">🔒 bloklangan</span>{% endif %}
+  </p>
+{% endblock %}
+
+{% block actions %}
+  {% if enrollment.is_blocked %}
+    <form method="post" action="{% url 'dashboard:course-unblock' student.pk %}">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+      <button class="btn-primary btn-md">Blokdan ochish</button>
+    </form>
+  {% endif %}
+  <form method="post" action="{% url 'dashboard:course-reset-password' student.pk %}"
+        onsubmit="return confirm('Yangi vaqtinchalik parol yaratilsinmi? Eski parol ishlamay qoladi.')">
+    {% csrf_token %}<button class="btn-secondary btn-md">Parolni tiklash</button>
+  </form>
+  <form method="post" action="{% url 'dashboard:course-reset-progress' student.pk %}"
+        onsubmit="return confirm('Barcha unit natijalari o\'chiriladi. Ishonchingiz komilmi?') && confirm('Qaytarib bo\'lmaydi. Rostdan ham o\'chirilsinmi?')">
+    {% csrf_token %}<button class="btn-danger btn-md">Progressni tozalash</button>
+  </form>
+  {% if enrollment.is_active %}
+    <form method="post" action="{% url 'dashboard:course-revoke' student.pk %}"
+          onsubmit="return confirm('Kursga ruxsat olib tashlansinmi? Natijalar saqlanadi.')">
+      {% csrf_token %}<button class="btn-secondary btn-md">Kursdan chiqarish</button>
+    </form>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+{% if trend %}
+  <div class="card p-6 mb-4">
+    <p class="label">Reading + Listening, % · tugallangan unitlar</p>
+    {% bar_chart trend height=120 label="Unit natijalari" %}
+  </div>
+{% endif %}
+
+<div class="card overflow-hidden mb-4">
+  <table class="w-full text-sm">
+    <thead class="bg-gray-50 text-left">
+      <tr class="text-xs font-semibold text-gray-400 uppercase">
+        <th class="px-4 py-3">Unit</th>
+        <th class="px-4 py-3">Holat</th>
+        <th class="px-4 py-3">Reading</th>
+        <th class="px-4 py-3">So'z mashqi</th>
+        <th class="px-4 py-3">Listening</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-100">
+      {% for row in units %}
+        <tr>
+          <td class="px-4 py-2 font-semibold text-gray-800">U{{ row.unit.order }} · {{ row.unit.topic }}</td>
+          <td class="px-4 py-2 text-gray-500">
+            {% if row.state == "locked" %}🔒{% elif row.state == "new" %}Yangi{% elif row.state == "done" %}✓{% else %}{{ row.cell.stage }}{% endif %}
+          </td>
+          <td class="px-4 py-2 text-gray-600">{{ row.cell.reading|default:"—" }}</td>
+          <td class="px-4 py-2 text-gray-600">{{ row.cell.vocab|default:"—" }}</td>
+          <td class="px-4 py-2 text-gray-600">{{ row.cell.listening|default:"—" }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card overflow-hidden">
+  <p class="label px-4 pt-4">Bloklar tarixi</p>
+  <table class="w-full text-sm">
+    <tbody class="divide-y divide-gray-100">
+      {% for event in blocks %}
+        <tr>
+          <td class="px-4 py-2 text-gray-600">{{ event.created_at|date:"j M Y, H:i:s" }}</td>
+          <td class="px-4 py-2 text-gray-600">{% if event.unit %}U{{ event.unit.order }}{% endif %} {{ event.stage }}</td>
+          <td class="px-4 py-2 text-gray-500">{% if event.reason == "window" %}boshqa oynaga o'tdi{% else %}ekrandan chiqdi{% endif %}</td>
+          <td class="px-4 py-2 text-gray-400">{% if event.unblocked_at %}ochildi {{ event.unblocked_at|date:"H:i:s" }}{% else %}<span class="text-red-600">ochilmagan</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td class="px-4 py-8 text-center text-gray-400">Bloklar yo'q.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,5 +1,7 @@
 from django.urls import path
 
+from apps.courses import dashboard_views as cv
+
 from . import analytics_views as an
 from . import audio_views as av
 from . import content_editors as ce
@@ -52,7 +54,26 @@ urlpatterns = [
 
     path("students/", views.user_list, name="user-list"),
     path("students/<int:pk>/", views.user_detail, name="user-detail"),
+    path("students/<int:pk>/course/", cv.course_access, name="course-access"),
     path("attempts/", views.attempt_list, name="attempt-list"),
+
+    path("course/", cv.course_panel, name="course-panel"),
+    path("course/live/", cv.course_live, name="course-live"),
+    path("course/export.csv", cv.course_export, name="course-export"),
+    path("course/import/", cv.course_import, name="course-import"),
+    path("course/students/<int:pk>/", cv.course_student, name="course-student"),
+    path("course/students/<int:pk>/unblock/", cv.course_unblock, name="course-unblock"),
+    path(
+        "course/students/<int:pk>/reset-password/",
+        cv.course_reset_password,
+        name="course-reset-password",
+    ),
+    path(
+        "course/students/<int:pk>/reset-progress/",
+        cv.course_reset_progress,
+        name="course-reset-progress",
+    ),
+    path("course/students/<int:pk>/revoke/", cv.course_revoke, name="course-revoke"),
     path("attempts/<int:pk>/", views.attempt_detail, name="attempt-detail"),
 
     path("analytics/", an.analytics_overview, name="analytics"),

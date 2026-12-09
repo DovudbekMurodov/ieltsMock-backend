@@ -1,0 +1,46 @@
+{% extends "dashboard/base.html" %}
+{% block title %}EnglishUp{% endblock %}
+{% block heading %}EnglishUp kursi{% endblock %}
+{% block subheading %}<p class="text-gray-500">Bloklanganlar, jurnal va so'nggi natijalar. Har 5 soniyada yangilanadi.</p>{% endblock %}
+
+{% block actions %}
+  <a href="{% url 'dashboard:course-export' %}{% if level %}?level={{ level.code }}{% endif %}" class="btn-secondary btn-md">CSV yuklab olish</a>
+  <a href="{% url 'dashboard:course-import' %}" class="btn-secondary btn-md">Kontent import</a>
+{% endblock %}
+
+{% block content %}
+<div id="course-live"
+     hx-get="{% url 'dashboard:course-live' %}?level={{ level.code|default:'' }}&view={{ view }}"
+     hx-trigger="every 5s"
+     hx-swap="innerHTML">
+  {% include "dashboard/course/live.html" %}
+</div>
+
+<script>
+  // New blocks beep once and show in the tab title, so the teacher notices
+  // without watching the page.
+  (function () {
+    const baseTitle = document.title
+    let previous = null
+    function beep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)()
+        const osc = ctx.createOscillator()
+        osc.frequency.value = 880
+        osc.connect(ctx.destination)
+        osc.start()
+        osc.stop(ctx.currentTime + 0.25)
+      } catch (e) { /* audio blocked until the page is clicked */ }
+    }
+    function update() {
+      const marker = document.querySelector('[data-blocked-count]')
+      const count = marker ? Number(marker.dataset.blockedCount) : 0
+      document.title = count ? `(${count}) 🔒 ${baseTitle}` : baseTitle
+      if (previous !== null && count > previous) beep()
+      previous = count
+    }
+    document.addEventListener('DOMContentLoaded', update)
+    document.body.addEventListener('htmx:afterSwap', update)
+  })()
+</script>
+{% endblock %}

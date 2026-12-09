@@ -14,6 +14,7 @@
 {% endblock %}
 
 {% block content %}
+{% include "dashboard/course/access_card.html" %}
 {% if trend %}
   <div class="card p-6 mb-4">
     <p class="label">Score trend · most recent {{ trend|length }} attempts</p>
