@@ -1,0 +1,39 @@
+<div id="course-access" class="card p-6 mb-4">
+  <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+    <div>
+      <p class="label">EnglishUp kursi</p>
+      <p class="text-sm text-gray-500">Faqat belgi qo'yilgan o'quvchilar kursni ko'radi.</p>
+    </div>
+    {% if enrollment and enrollment.is_active %}
+      <a href="{% url 'dashboard:course-student' student.pk %}" class="btn-secondary btn-sm">Kurs natijalari →</a>
+    {% endif %}
+  </div>
+  {% if error %}<p class="mb-3 text-sm text-red-600">{{ error }}</p>{% endif %}
+  <form hx-post="{% url 'dashboard:course-access' student.pk %}" hx-target="#course-access" hx-swap="outerHTML"
+        class="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+    <label class="flex items-center gap-2 font-semibold text-gray-700">
+      <input type="checkbox" name="enabled" {% if enrollment and enrollment.is_active %}checked{% endif %}
+             hx-post="{% url 'dashboard:course-access' student.pk %}" hx-trigger="change" hx-target="#course-access" hx-swap="outerHTML" hx-include="closest form">
+      Kursga ruxsat
+    </label>
+    <label class="flex items-center gap-2 text-gray-600">
+      Daraja
+      <select name="level" class="input !py-1.5 !w-auto"
+              hx-post="{% url 'dashboard:course-access' student.pk %}" hx-trigger="change" hx-target="#course-access" hx-swap="outerHTML" hx-include="closest form">
+        {% for level in levels %}
+          <option value="{{ level.code }}" {% if enrollment and enrollment.level_id == level.pk %}selected{% elif not enrollment and level.is_active and forloop.first %}selected{% endif %}>
+            {{ level.code }} {{ level.title }}{% if not level.is_active %} (tez orada){% endif %}
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="flex items-center gap-2 text-gray-600" title="Ilovaning qolgan qismi (IELTS testlari) bu o'quvchiga ko'rinmaydi">
+      <input type="checkbox" name="focus_mode" {% if not enrollment or enrollment.focus_mode %}checked{% endif %}
+             hx-post="{% url 'dashboard:course-access' student.pk %}" hx-trigger="change" hx-target="#course-access" hx-swap="outerHTML" hx-include="closest form">
+      Faqat kurs rejimi
+    </label>
+    {% if enrollment and enrollment.is_active and enrollment.is_blocked %}
+      <span class="badge bg-red-50 text-red-700 border border-red-200">🔒 bloklangan</span>
+    {% endif %}
+  </form>
+</div>

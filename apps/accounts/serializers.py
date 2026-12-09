@@ -11,6 +11,9 @@ class UserSerializer(serializers.ModelSerializer):
     # is served from. Uploading goes through its own endpoint; PATCH /me/ stays
     # JSON rather than becoming multipart for one field.
     avatar = serializers.SerializerMethodField()
+    # Null unless staff enrolled this user in the teacher's course; tells the
+    # SPA whether to show it, and whether to hide everything else.
+    course = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -27,8 +30,15 @@ class UserSerializer(serializers.ModelSerializer):
             "locale",
             "is_staff",
             "date_joined",
+            "course",
         )
         read_only_fields = ("id", "email", "is_staff", "date_joined")
+
+    @extend_schema_field(serializers.DictField(allow_null=True))
+    def get_course(self, user):
+        from apps.courses.services import course_summary
+
+        return course_summary(user)
 
     @extend_schema_field(serializers.URLField(allow_null=True))
     def get_avatar(self, user):

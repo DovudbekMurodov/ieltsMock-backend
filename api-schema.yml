@@ -371,6 +371,267 @@ paths:
               schema:
                 $ref: '#/components/schemas/TokenValidity'
           description: ''
+  /api/v1/course/:
+    get:
+      operationId: courseOverview
+      tags:
+      - course
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/course/block/:
+    post:
+      operationId: courseBlock
+      tags:
+      - course
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlockRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BlockRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BlockRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/course/status/:
+    get:
+      operationId: courseStatus
+      description: Polled every few seconds; doubles as the heartbeat for the live
+        panel.
+      tags:
+      - course
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/course/units/{order}/:
+    get:
+      operationId: courseUnit
+      parameters:
+      - in: path
+        name: order
+        schema:
+          type: integer
+        required: true
+      tags:
+      - course
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/course/units/{order}/exercises/:
+    get:
+      operationId: courseExercisesNewSet
+      parameters:
+      - in: path
+        name: order
+        schema:
+          type: integer
+        required: true
+      tags:
+      - course
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: courseExercisesSubmit
+      parameters:
+      - in: path
+        name: order
+        schema:
+          type: integer
+        required: true
+      tags:
+      - course
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExerciseSubmitRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExerciseSubmitRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExerciseSubmitRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/course/units/{order}/listening/:
+    post:
+      operationId: courseListeningSubmit
+      parameters:
+      - in: path
+        name: order
+        schema:
+          type: integer
+        required: true
+      tags:
+      - course
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswersRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AnswersRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AnswersRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/course/units/{order}/listening/play/:
+    post:
+      operationId: courseListeningPlay
+      parameters:
+      - in: path
+        name: order
+        schema:
+          type: integer
+        required: true
+      tags:
+      - course
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/course/units/{order}/reading/:
+    post:
+      operationId: courseReadingSubmit
+      parameters:
+      - in: path
+        name: order
+        schema:
+          type: integer
+        required: true
+      tags:
+      - course
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswersRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AnswersRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AnswersRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/course/units/{order}/start/:
+    post:
+      operationId: courseUnitStart
+      parameters:
+      - in: path
+        name: order
+        schema:
+          type: integer
+        required: true
+      tags:
+      - course
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/course/units/{order}/words/done/:
+    post:
+      operationId: courseWordsDone
+      parameters:
+      - in: path
+        name: order
+        schema:
+          type: integer
+        required: true
+      tags:
+      - course
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/events/:
     post:
       operationId: recordEvent
@@ -882,6 +1143,14 @@ components:
           nullable: true
       required:
       - questionId
+    AnswersRequest:
+      type: object
+      properties:
+        answers:
+          type: object
+          additionalProperties: {}
+      required:
+      - answers
     Attempt:
       type: object
       properties:
@@ -956,6 +1225,23 @@ components:
       - access
       - expiresIn
       - user
+    BlankEnum:
+      enum:
+      - ''
+    BlockRequest:
+      type: object
+      properties:
+        unit:
+          type: integer
+          nullable: true
+        stage:
+          oneOf:
+          - $ref: '#/components/schemas/StageEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        reason:
+          allOf:
+          - $ref: '#/components/schemas/ReasonEnum'
+          default: tab
     Claim:
       type: object
       properties:
@@ -989,6 +1275,17 @@ components:
           additionalProperties: {}
       required:
       - name
+    ExerciseSubmitRequest:
+      type: object
+      properties:
+        setId:
+          type: integer
+        answers:
+          type: object
+          additionalProperties: {}
+      required:
+      - answers
+      - setId
     ImportRequest:
       type: object
       description: The raw localStorage blob, keyed by "<sectionSlug>::<headword>".
@@ -1124,6 +1421,14 @@ components:
         * `hard` - hard
         * `good` - good
         * `easy` - easy
+    ReasonEnum:
+      enum:
+      - tab
+      - window
+      type: string
+      description: |-
+        * `tab` - Left the page
+        * `window` - Switched window
     RegisterRequest:
       type: object
       properties:
@@ -1158,6 +1463,20 @@ components:
           type: integer
       required:
       - revoked
+    StageEnum:
+      enum:
+      - reading
+      - words
+      - exercises
+      - listening
+      - done
+      type: string
+      description: |-
+        * `reading` - Reading
+        * `words` - Words
+        * `exercises` - Exercises
+        * `listening` - Listening
+        * `done` - Done
     StartAttemptRequest:
       type: object
       properties:
@@ -1241,8 +1560,14 @@ components:
           type: string
           format: date-time
           readOnly: true
+        course:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          readOnly: true
       required:
       - avatar
+      - course
       - date_joined
       - email
       - id

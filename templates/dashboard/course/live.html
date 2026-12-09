@@ -1,0 +1,122 @@
+<div data-blocked-count="{{ blocked|length }}">
+  {% if blocked %}
+    <div class="card mb-4 border-red-200 bg-red-50 p-4">
+      <p class="label !text-red-700 mb-2">🔒 Bloklanganlar ({{ blocked|length }})</p>
+      <ul class="divide-y divide-red-100">
+        {% for row in blocked %}
+          <li class="flex flex-wrap items-center gap-3 py-2 text-sm">
+            <a href="{% url 'dashboard:course-student' row.enrollment.user_id %}" class="font-semibold text-gray-900 hover:text-coral-600">{{ row.name }}</a>
+            <span class="text-gray-500">{{ row.enrollment.level.code }}{% if row.enrollment.blocked_unit %} · U{{ row.enrollment.blocked_unit }}{% endif %}{% if row.stage %} · {{ row.stage }}{% endif %}</span>
+            <span class="text-gray-500">{{ row.enrollment.blocked_at|date:"H:i:s" }} · {{ row.reason }}</span>
+            <span class="text-gray-400">jami chiqishlar: {{ row.enrollment.leaves_count }}</span>
+            <button class="btn-danger btn-sm ml-auto"
+                    hx-post="{% url 'dashboard:course-unblock' row.enrollment.user_id %}?level={{ level.code|default:'' }}&view={{ view }}"
+                    hx-target="#course-live" hx-swap="innerHTML">Ochish</button>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <div class="flex flex-wrap items-center gap-2 mb-4">
+    {% for l in levels %}
+      <a href="?level={{ l.code }}&view={{ view }}" class="pill {% if level and l.pk == level.pk %}pill--active{% endif %}">{{ l.code }} · {{ l.student_count }}</a>
+    {% endfor %}
+    <span class="mx-2 text-gray-300">|</span>
+    <a href="?level={{ level.code|default:'' }}&view=journal" class="pill {% if view == 'journal' %}pill--active{% endif %}">Jurnal</a>
+    <a href="?level={{ level.code|default:'' }}&view=list" class="pill {% if view == 'list' %}pill--active{% endif %}">Ro'yxat</a>
+  </div>
+
+  {% if not rows %}
+    <div class="card p-10 text-center text-gray-400">
+      Bu darajada hali o'quvchi yo'q. Students → o'quvchi sahifasida "Kursga ruxsat" belgisini qo'ying.
+    </div>
+  {% elif view == "journal" %}
+    <div class="card overflow-x-auto mb-4">
+      <table class="w-full text-xs">
+        <thead class="bg-gray-50 text-left">
+          <tr class="font-semibold text-gray-400 uppercase">
+            <th class="px-3 py-2 sticky left-0 bg-gray-50">O'quvchi</th>
+            {% for unit in units %}<th class="px-2 py-2 text-center" title="{{ unit.topic }}">U{{ unit.order }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          {% for row in rows %}
+            <tr>
+              <td class="px-3 py-2 sticky left-0 bg-white whitespace-nowrap">
+                <a href="{% url 'dashboard:course-student' row.user.pk %}" class="font-semibold text-gray-900 hover:text-coral-600">{{ row.name }}</a>
+                {% if row.online %}<span class="text-green-600" title="Hozir onlayn">●</span>{% endif %}
+              </td>
+              {% for c in row.cells %}
+                <td class="px-1 py-1 text-center align-top">
+                  {% if c.empty %}
+                    <span class="text-gray-200">·</span>
+                  {% else %}
+                    <div class="rounded-lg px-1.5 py-1 leading-tight {{ c.css }}">
+                      {% if c.done %}
+                        <div class="font-semibold">{{ c.reading }}</div>
+                        <div>{{ c.vocab }}</div>
+                        <div class="font-semibold">{{ c.listening }}</div>
+                      {% else %}
+                        <div>{{ c.stage }}</div>
+                        {% if c.reading %}<div class="font-semibold">{{ c.reading }}</div>{% endif %}
+                        {% if c.vocab %}<div>{{ c.vocab }}</div>{% endif %}
+                      {% endif %}
+                    </div>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="card overflow-hidden mb-4">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 text-left">
+          <tr class="text-xs font-semibold text-gray-400 uppercase">
+            <th class="px-4 py-3">O'quvchi</th>
+            <th class="px-4 py-3">Holat</th>
+            <th class="px-4 py-3">Unitlar</th>
+            <th class="px-4 py-3">Reading</th>
+            <th class="px-4 py-3">Listening</th>
+            <th class="px-4 py-3">Chiqishlar</th>
+            <th class="px-4 py-3">Hozir</th>
+            <th class="px-4 py-3">Oxirgi faollik</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          {% for row in rows %}
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-3"><a href="{% url 'dashboard:course-student' row.user.pk %}" class="font-semibold text-gray-900 hover:text-coral-600">{{ row.name }}</a></td>
+              <td class="px-4 py-3">{% if row.enrollment.is_blocked %}<span class="text-red-600">🔒 blok</span>{% elif row.online %}<span class="text-green-600">● onlayn</span>{% else %}<span class="text-gray-400">oflayn</span>{% endif %}</td>
+              <td class="px-4 py-3 text-gray-600">{{ row.completed }}/{{ units|length }}</td>
+              <td class="px-4 py-3 text-gray-600">{{ row.reading }}</td>
+              <td class="px-4 py-3 text-gray-600">{{ row.listening }}</td>
+              <td class="px-4 py-3 text-gray-600">{{ row.enrollment.leaves_count }}</td>
+              <td class="px-4 py-3 text-gray-500">{{ row.enrollment.doing|default:"—" }}</td>
+              <td class="px-4 py-3 text-gray-400">{{ row.enrollment.last_seen|date:"j M, H:i"|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+
+  {% if recent %}
+    <div class="card p-4">
+      <p class="label mb-2">So'nggi tugallangan unitlar</p>
+      <ul class="text-sm divide-y divide-gray-100">
+        {% for p in recent %}
+          <li class="py-1.5 flex flex-wrap gap-3">
+            <span class="font-semibold text-gray-800">{{ p.user.get_full_name|default:p.user.email }}</span>
+            <span class="text-gray-500">U{{ p.unit.order }} {{ p.unit.topic }}</span>
+            <span class="text-gray-500">R {{ p.reading_score }}/{{ p.reading_max }} · S {{ p.vocab_best }}/{{ p.vocab_max }} · L {{ p.listening_score }}/{{ p.listening_max }}</span>
+            <span class="ml-auto text-gray-400">{{ p.done_at|date:"j M, H:i" }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+</div>

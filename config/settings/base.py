@@ -52,6 +52,7 @@ LOCAL_APPS = [
     "apps.speaking",
     "apps.attempts",
     "apps.analytics",
+    "apps.courses",
     "apps.dashboard",
 ]
 
