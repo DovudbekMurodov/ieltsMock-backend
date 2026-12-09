@@ -116,3 +116,77 @@ class VocabularyReviewEvent(models.Model):
 
     def __str__(self):
         return f"{self.word} rated {self.rating}"
+
+
+# --- student-owned folders ------------------------------------------------------
+
+
+class FolderVisibility(models.TextChoices):
+    PRIVATE = "private", "Private"
+    PUBLIC = "public", "Public"
+
+
+class WordFolder(TimeStampedModel):
+    """A student's own word list. Private by default; public folders are read-only to others."""
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="word_folders"
+    )
+    name = models.CharField(max_length=120)
+    description = models.CharField(max_length=500, blank=True)
+    visibility = models.CharField(
+        max_length=16,
+        choices=FolderVisibility.choices,
+        default=FolderVisibility.PRIVATE,
+        db_index=True,
+    )
+    # A copy is a snapshot: later edits to the source never reach it.
+    copied_from = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="copies"
+    )
+    is_hidden = models.BooleanField(
+        default=False,
+        help_text="Staff moderation: hides a public folder from everyone but its owner.",
+    )
+
+    class Meta:
+        ordering = ("-updated_at",)
+        indexes = [
+            models.Index(fields=["owner", "-updated_at"]),
+            models.Index(fields=["visibility", "is_hidden", "-updated_at"]),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def is_listed(self) -> bool:
+        """Visible to people other than the owner."""
+        return self.visibility == FolderVisibility.PUBLIC and not self.is_hidden
+
+    def visible_to(self, user) -> bool:
+        if self.is_listed:
+            return True
+        return user is not None and user.is_authenticated and user.pk == self.owner_id
+
+
+class UserWord(TimeStampedModel):
+    folder = models.ForeignKey(WordFolder, on_delete=models.CASCADE, related_name="words")
+    term = models.CharField(max_length=120)
+    translation = models.CharField(max_length=255, blank=True)
+    definition = models.TextField(blank=True)
+    example = models.TextField(blank=True)
+    pos = models.CharField(max_length=20, choices=PartOfSpeech.choices, blank=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("order", "id")
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(translation="") | ~models.Q(definition=""),
+                name="user_word_has_meaning",
+            )
+        ]
+
+    def __str__(self):
+        return self.term

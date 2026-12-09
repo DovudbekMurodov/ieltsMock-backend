@@ -618,6 +618,290 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/vocabulary/folders/:
+    get:
+      operationId: listMyWordFolders
+      summary: List my folders
+      tags:
+      - vocabulary
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: createWordFolder
+      summary: Create a folder
+      tags:
+      - vocabulary
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FolderInRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FolderInRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FolderInRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/vocabulary/folders/{id}/:
+    get:
+      operationId: getWordFolder
+      summary: Read one folder with its words (owner, or anyone if public)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vocabulary
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    patch:
+      operationId: updateWordFolder
+      summary: Update my folder
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vocabulary
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedFolderInRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedFolderInRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedFolderInRequest'
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: deleteWordFolder
+      summary: Delete my folder
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vocabulary
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/vocabulary/folders/{id}/copy/:
+    post:
+      operationId: copyWordFolder
+      description: 'The copy is private and a snapshot: later edits to the source
+        do not reach it.'
+      summary: Copy a public folder into my own folders
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vocabulary
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/vocabulary/folders/{id}/words/:
+    post:
+      operationId: addFolderWord
+      summary: Add a word to my folder
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vocabulary
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WordInRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WordInRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WordInRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/vocabulary/folders/{id}/words/{word_pk}/:
+    patch:
+      operationId: updateFolderWord
+      summary: Edit a word in my folder
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: word_pk
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vocabulary
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedWordInRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedWordInRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedWordInRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: deleteFolderWord
+      summary: Delete a word from my folder
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: word_pk
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vocabulary
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/vocabulary/folders/{id}/words/bulk/:
+    post:
+      operationId: bulkAddFolderWords
+      summary: Paste many 'word - translation' lines into my folder
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vocabulary
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkWordsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkWordsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkWordsRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/vocabulary/folders/public/:
+    get:
+      operationId: publicWordFolders
+      summary: Browse folders other students have made public
+      tags:
+      - vocabulary
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/vocabulary/srs/due/:
     get:
       operationId: listDueWords
@@ -956,6 +1240,18 @@ components:
       - access
       - expiresIn
       - user
+    BlankEnum:
+      enum:
+      - ''
+    BulkWordsRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 100000
+      required:
+      - text
     Claim:
       type: object
       properties:
@@ -987,6 +1283,20 @@ components:
         props:
           type: object
           additionalProperties: {}
+      required:
+      - name
+    FolderInRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 500
+        visibility:
+          $ref: '#/components/schemas/VisibilityEnum'
       required:
       - name
     ImportRequest:
@@ -1028,6 +1338,18 @@ components:
         * `vocab.section_viewed` - vocab.section_viewed
         * `writing.model_revealed` - writing.model_revealed
         * `writing.started` - writing.started
+    PatchedFolderInRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 500
+        visibility:
+          $ref: '#/components/schemas/VisibilityEnum'
     PatchedSaveAnswersRequest:
       type: object
       properties:
@@ -1102,6 +1424,42 @@ components:
           type: string
           minLength: 1
           maxLength: 10
+    PatchedWordInRequest:
+      type: object
+      properties:
+        term:
+          type: string
+          minLength: 1
+          maxLength: 120
+        translation:
+          type: string
+          maxLength: 255
+        definition:
+          type: string
+          maxLength: 1000
+        example:
+          type: string
+          maxLength: 1000
+        pos:
+          oneOf:
+          - $ref: '#/components/schemas/PosEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+    PosEnum:
+      enum:
+      - noun
+      - verb
+      - adjective
+      - adverb
+      - phrase
+      - phrasal verb
+      type: string
+      description: |-
+        * `noun` - noun
+        * `verb` - verb
+        * `adjective` - adjective
+        * `adverb` - adverb
+        * `phrase` - phrase
+        * `phrasal verb` - phrasal verb
     RateRequest:
       type: object
       properties:
@@ -1255,6 +1613,36 @@ components:
           minLength: 1
       required:
       - token
+    VisibilityEnum:
+      enum:
+      - private
+      - public
+      type: string
+      description: |-
+        * `private` - private
+        * `public` - public
+    WordInRequest:
+      type: object
+      properties:
+        term:
+          type: string
+          minLength: 1
+          maxLength: 120
+        translation:
+          type: string
+          maxLength: 255
+        definition:
+          type: string
+          maxLength: 1000
+        example:
+          type: string
+          maxLength: 1000
+        pos:
+          oneOf:
+          - $ref: '#/components/schemas/PosEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+      required:
+      - term
   securitySchemes:
     jwtAuth:
       type: http
