@@ -52,9 +52,13 @@ ONLINE_SECONDS = 30
 
 def access_context(student):
     enrollment = Enrollment.objects.filter(user=student).select_related("level").first()
+    default = enrollment.level if enrollment else Level.objects.filter(is_active=True).first()
     return {
         "enrollment": enrollment,
         "levels": Level.objects.all(),
+        # Preselect the student's level, else the first one with content: a
+        # "coming soon" level must never be picked just by ticking the box.
+        "course_default_level": default,
     }
 
 
@@ -71,8 +75,11 @@ def course_access(request, pk):
     if enabled:
         level = level or (enrollment.level if enrollment else None)
         level = level or Level.objects.filter(is_active=True).first()
+        current = enrollment.level_id if enrollment else None
         if level is None:
             error = "Avval kurs darajasini yarating."
+        elif not level.is_active and level.pk != current:
+            error = f"{level.code} darajasi hali yopiq (kontent yo'q)."
         elif enrollment is None:
             enrollment = Enrollment.objects.create(
                 user=student, level=level, focus_mode=focus_mode, granted_by=request.user
@@ -146,6 +153,13 @@ def cell(unit, progress):
             else None
         ),
     }
+    # Plain numbers for the CSV: Excel reads "9/10" as the 9th of October.
+    data["raw"] = {
+        "reading": progress.reading_score,
+        "vocab_best": progress.vocab_best,
+        "vocab_tries": progress.vocab_tries or None,
+        "listening": progress.listening_score,
+    }
     score = (progress.reading_score or 0) + (progress.listening_score or 0)
     total = (progress.reading_max or 0) + (progress.listening_max or 0)
     data["css"] = percent_class(score, total) if data["done"] else "bg-sky-50 text-sky-700"
@@ -187,6 +201,7 @@ def student_rows(level):
                 "completed": completed,
                 "reading": f"{reading}/{reading_max}" if reading_max else "—",
                 "listening": f"{listening}/{listening_max}" if listening_max else "—",
+                "totals": (reading, reading_max, listening, listening_max),
                 "online": bool(
                     enrollment.last_seen
                     and (now - enrollment.last_seen).total_seconds() < ONLINE_SECONDS
@@ -341,6 +356,16 @@ def course_revoke(request, pk):
 # --- export and import -----------------------------------------------------------
 
 
+def blank(value):
+    return "" if value is None else value
+
+
+def spreadsheet_safe(text):
+    """Stop a student-chosen name from running as a formula in Excel."""
+    text = str(text)
+    return f"'{text}" if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
 @staff_required
 def course_export(request):
     level = selected_level(request)
@@ -351,22 +376,43 @@ def course_export(request):
     # BOM, so Excel opens the Uzbek letters as UTF-8 instead of guessing.
     response.write("﻿")
     writer = csv.writer(response)
-    header = ["Name", "Email", "Level", "Units done", "Reading", "Listening", "Leaves"]
+    header = [
+        "Name",
+        "Email",
+        "Level",
+        "Units done",
+        "Reading score",
+        "Reading max",
+        "Listening score",
+        "Listening max",
+        "Leaves",
+    ]
     for unit in units:
-        header += [f"U{unit.order} reading", f"U{unit.order} words", f"U{unit.order} listening"]
+        n = unit.order
+        header += [
+            f"U{n} reading",
+            f"U{n} words best",
+            f"U{n} words tries",
+            f"U{n} listening",
+        ]
     writer.writerow(header)
     for row in rows:
         line = [
-            row["name"],
-            row["user"].email,
+            spreadsheet_safe(row["name"]),
+            spreadsheet_safe(row["user"].email),
             code,
             row["completed"],
-            row["reading"],
-            row["listening"],
+            *row["totals"],
             row["enrollment"].leaves_count,
         ]
         for c in row["cells"]:
-            line += [c.get("reading") or "", c.get("vocab") or "", c.get("listening") or ""]
+            raw = c.get("raw") or {}
+            line += [
+                blank(raw.get("reading")),
+                blank(raw.get("vocab_best")),
+                blank(raw.get("vocab_tries")),
+                blank(raw.get("listening")),
+            ]
         writer.writerow(line)
     return response
 

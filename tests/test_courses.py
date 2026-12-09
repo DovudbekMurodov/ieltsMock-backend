@@ -1,5 +1,7 @@
 """EnglishUp teacher course: access, stage order, marking, blocking, panel."""
 
+import csv
+import io
 import json
 import random
 
@@ -506,7 +508,24 @@ def test_csv_export_starts_with_a_bom(staff_client, api, student):
     response = staff_client.get(reverse("dashboard:course-export") + "?level=A2")
     text = response.content.decode("utf-8")
     assert text.startswith("﻿")
-    assert "kid@example.com" in text and "16/16" in text
+    assert "kid@example.com" in text
+    rows = list(csv.reader(io.StringIO(text.lstrip("\ufeff"))))
+    header, row = rows[0], rows[1]
+    record = dict(zip(header, row, strict=True))
+    # Plain numbers: Excel would turn "9/10" into a date.
+    assert record["U1 reading"] == "16"
+    assert record["U1 words best"] == "30"
+    assert record["U1 listening"] == "10"
+    assert record["Reading max"] == "16"
+    assert "/" not in "".join(row[3:])
+
+
+def test_csv_export_neutralises_formula_names(staff_client, student):
+    student.first_name = "=HYPERLINK(1)"
+    student.last_name = ""
+    student.save()
+    text = staff_client.get(reverse("dashboard:course-export")).content.decode("utf-8")
+    assert "'=HYPERLINK(1)" in text
 
 
 def test_reset_password_issues_a_new_one(staff_client, student):
@@ -533,3 +552,20 @@ def test_dashboard_import_page(staff_client, db):
     response = staff_client.post(reverse("dashboard:course-import"), {"file": upload})
     assert response.status_code == 302
     assert Unit.objects.filter(level__code="A2").count() == 2
+
+
+def test_ticking_access_defaults_to_an_open_level(staff_client, course, user):
+    page = staff_client.get(reverse("dashboard:user-detail", kwargs={"pk": user.pk}))
+    html = page.content.decode()
+    # A1 comes first in the list but is closed; A2 must be the one preselected.
+    assert '<option value="A2" selected' in " ".join(html.split())
+    assert '<option value="A1" disabled' in " ".join(html.split())
+
+
+def test_a_closed_level_cannot_be_granted(staff_client, course, user):
+    response = staff_client.post(
+        reverse("dashboard:course-access", kwargs={"pk": user.pk}),
+        {"enabled": "on", "level": "A1", "focus_mode": "on"},
+    )
+    assert "hali yopiq" in response.content.decode()
+    assert not Enrollment.objects.filter(user=user).exists()

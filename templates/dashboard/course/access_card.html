@@ -21,7 +21,7 @@
       <select name="level" class="input !py-1.5 !w-auto"
               hx-post="{% url 'dashboard:course-access' student.pk %}" hx-trigger="change" hx-target="#course-access" hx-swap="outerHTML" hx-include="closest form">
         {% for level in levels %}
-          <option value="{{ level.code }}" {% if enrollment and enrollment.level_id == level.pk %}selected{% elif not enrollment and level.is_active and forloop.first %}selected{% endif %}>
+          <option value="{{ level.code }}" {% if course_default_level and course_default_level.pk == level.pk %}selected{% endif %}{% if not level.is_active and course_default_level.pk != level.pk %} disabled{% endif %}>
             {{ level.code }} {{ level.title }}{% if not level.is_active %} (tez orada){% endif %}
           </option>
         {% endfor %}
