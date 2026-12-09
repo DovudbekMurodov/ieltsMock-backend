@@ -7,6 +7,7 @@ from apps.analytics import views as analytics_views
 from apps.content import views as content_views
 from apps.speaking import session_views as speaking_sessions
 from apps.speaking import views as speaking_views
+from apps.vocabulary import folder_views
 from apps.vocabulary import review_views as srs_views
 from apps.vocabulary import views as vocabulary_views
 from apps.writing import submission_views as writing_submissions
@@ -47,5 +48,22 @@ urlpatterns = [
     path("vocabulary/srs/due/", srs_views.due_queue, name="srs-due"),
     path("vocabulary/srs/rate/", srs_views.rate, name="srs-rate"),
     path("vocabulary/srs/import/", srs_views.import_state, name="srs-import"),
+    # Folder routes sit before the section slug route, which would otherwise
+    # swallow "vocabulary/folders/".
+    path("vocabulary/folders/", folder_views.my_folders, name="word-folders"),
+    path("vocabulary/folders/public/", folder_views.public_folders, name="word-folders-public"),
+    path("vocabulary/folders/<int:pk>/", folder_views.folder_detail, name="word-folder"),
+    path("vocabulary/folders/<int:pk>/copy/", folder_views.copy_folder, name="word-folder-copy"),
+    path("vocabulary/folders/<int:pk>/words/", folder_views.add_word, name="word-folder-words"),
+    path(
+        "vocabulary/folders/<int:pk>/words/bulk/",
+        folder_views.bulk_add_words,
+        name="word-folder-words-bulk",
+    ),
+    path(
+        "vocabulary/folders/<int:pk>/words/<int:word_pk>/",
+        folder_views.word_detail,
+        name="word-folder-word",
+    ),
     path("vocabulary/<slug:slug>/", vocabulary_views.section_detail, name="vocabulary-detail"),
 ]

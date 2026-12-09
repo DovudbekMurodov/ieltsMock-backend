@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from apps.common.caching import bump_content_version
 
-from .models import VocabularySection, VocabularyWord
+from .models import UserWord, VocabularySection, VocabularyWord, WordFolder
 from .publishing import publish_section
 
 
@@ -37,3 +37,38 @@ class VocabularyWordAdmin(admin.ModelAdmin):
     list_display = ("headword", "pos", "section", "definition")
     list_filter = ("pos", "section")
     search_fields = ("headword", "definition", "example")
+
+
+# --- student folders -------------------------------------------------------------
+
+
+class UserWordInline(admin.TabularInline):
+    model = UserWord
+    extra = 0
+    fields = ("order", "term", "translation", "definition", "example", "pos")
+
+
+@admin.register(WordFolder)
+class WordFolderAdmin(admin.ModelAdmin):
+    """Student folders. Staff only moderate here: hide a public folder, never edit it."""
+
+    list_display = ("name", "owner", "visibility", "is_hidden", "word_count", "updated_at")
+    list_filter = ("visibility", "is_hidden")
+    search_fields = ("name", "description", "owner__email")
+    raw_id_fields = ("owner", "copied_from")
+    inlines = [UserWordInline]
+    actions = ["hide", "unhide"]
+
+    @admin.action(description="Hide from other students")
+    def hide(self, request, queryset):
+        updated = queryset.update(is_hidden=True)
+        self.message_user(request, f"Hid {updated} folder(s).")
+
+    @admin.action(description="Unhide")
+    def unhide(self, request, queryset):
+        updated = queryset.update(is_hidden=False)
+        self.message_user(request, f"Unhid {updated} folder(s).")
+
+    @admin.display(description="Words")
+    def word_count(self, obj):
+        return obj.words.count()
