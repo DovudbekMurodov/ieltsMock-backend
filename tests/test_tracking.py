@@ -404,3 +404,216 @@ def test_summary_averages_and_trend(client, user, other_user):
 
     assert skills["grammar"]["last7"]["avgPct"] == 80.0
     assert skills["reading"]["last30"]["count"] == 0
+
+
+# --- PrepPath activity, calendar days ----------------------------------------------
+
+TASHKENT = "Asia/Tashkent"
+
+
+def _aware(day: datetime.date, hour: int, tz=TASHKENT):
+    from zoneinfo import ZoneInfo
+
+    return datetime.datetime.combine(day, datetime.time(hour), tzinfo=ZoneInfo(tz))
+
+
+@pytest.fixture
+def site_work(seeded_content, user):
+    """One finished reading attempt, one graded essay and one speaking session."""
+    from apps.attempts.models import AttemptStatus, TestAttempt
+    from apps.content.models import Test
+    from apps.speaking.models import SpeakingSession, SpeakingTopic
+    from apps.writing.models import (
+        SubmissionStatus,
+        WritingFeedback,
+        WritingSubmission,
+        WritingTask,
+    )
+
+    day = timezone.localdate()
+    # 00:30 in Tashkent is still the previous day in UTC: the day must follow the student.
+    early = _aware(day, 0) + datetime.timedelta(minutes=30)
+    attempt = TestAttempt.objects.create(
+        user=user,
+        test=Test.objects.filter(skill="reading").first(),
+        status=AttemptStatus.SUBMITTED,
+        submitted_at=early,
+        expires_at=early,
+        raw_score=9,
+        raw_total=12,
+        band=Decimal("6.0"),
+        band_low=Decimal("5.5"),
+        band_high=Decimal("6.5"),
+        band_confidence="low",
+        duration_seconds=900,
+    )
+    in_progress = TestAttempt.objects.create(
+        user=user,
+        test=Test.objects.filter(skill="listening").first(),
+        status=AttemptStatus.IN_PROGRESS,
+        expires_at=early,
+    )
+    essay = WritingSubmission.objects.create(
+        user=user,
+        task=WritingTask.objects.first(),
+        body="words " * 260,
+        word_count=260,
+        status=SubmissionStatus.SUBMITTED,
+        submitted_at=_aware(day, 10),
+    )
+    WritingFeedback.objects.create(
+        submission=essay,
+        task_achievement=Decimal("6.0"),
+        coherence_cohesion=Decimal("6.0"),
+        lexical_resource=Decimal("6.5"),
+        grammatical_range=Decimal("6.5"),
+    )
+    talk = SpeakingSession.objects.create(
+        user=user,
+        topic=SpeakingTopic.objects.first(),
+        parts_completed=[1, 2],
+        speak_used_seconds=300,
+        completed_at=_aware(day, 11),
+    )
+    draft = WritingSubmission.objects.create(
+        user=user, task=WritingTask.objects.first(), status=SubmissionStatus.DRAFT
+    )
+    yield {"attempt": attempt, "essay": essay, "talk": talk}
+    for row in (attempt, in_progress, essay, talk, draft):
+        row.delete()
+
+
+def test_entries_can_include_prep_path_work_with_links(client, user, site_work):
+    headers = auth(client)
+    post(client, {"skill": "grammar", "date": today(), "correct": 1, "total": 2}, headers)
+    url = reverse("api:track-entries") + f"?date={today()}&include=prepPath&tz={TASHKENT}"
+
+    body = client.get(url, **headers).json()
+
+    assert body["count"] == 1
+    kinds = {i["kind"]: i for i in body["prepPath"]}
+    assert set(kinds) == {"attempt", "writing", "speaking"}
+    attempt = kinds["attempt"]
+    assert attempt["link"] == f"/attempts/{site_work['attempt'].id}"
+    assert attempt["date"] == today()
+    assert (attempt["correct"], attempt["total"], attempt["pct"]) == (9, 12, 75.0)
+    assert attempt["band"] is None  # low confidence: only the range
+    assert attempt["bandRange"] == ["5.5", "6.5"]
+    assert kinds["writing"]["band"] == "6.5"
+    assert kinds["writing"]["scoredBy"] == "teacher"
+    assert kinds["writing"]["link"].startswith("/tests/writing/")
+    assert kinds["speaking"]["parts"] == [1, 2]
+
+    # Without include, or for another skill, the site work is left out.
+    assert "prepPath" not in client.get(reverse("api:track-entries"), **headers).json()
+    only = client.get(url + "&skill=writing", **headers).json()
+    assert [i["kind"] for i in only["prepPath"]] == ["writing"]
+    assert only["count"] == 0
+
+
+def test_prep_path_work_uses_the_students_own_day(client, user, site_work):
+    headers = auth(client)
+    yesterday = (timezone.localdate() - datetime.timedelta(days=1)).isoformat()
+    url = reverse("api:track-entries") + f"?date={yesterday}&include=prepPath"
+
+    # In UTC the 00:30 Tashkent attempt falls on the day before.
+    in_utc = client.get(url + "&tz=UTC", **headers).json()["prepPath"]
+    in_tashkent = client.get(url + f"&tz={TASHKENT}", **headers).json()["prepPath"]
+    assert [i["kind"] for i in in_utc] == ["attempt"]
+    assert in_tashkent == []
+
+
+def test_days_counts_manual_and_prep_path_per_skill(client, user, other_user, site_work):
+    headers = auth(client)
+    day = timezone.localdate()
+    earlier = (day - datetime.timedelta(days=3)).isoformat()
+    post(client, {"skill": "grammar", "date": today(), "correct": 1, "total": 2}, headers)
+    post(client, {"skill": "reading", "date": today(), "correct": 30, "total": 40}, headers)
+    post(client, {"skill": "listening", "date": earlier, "correct": 1, "total": 2}, headers)
+    post(
+        client,
+        {"skill": "grammar", "date": today(), "correct": 1, "total": 2},
+        auth(client, "other@example.com"),
+    )
+
+    from_ = (day - datetime.timedelta(days=6)).isoformat()
+    body = client.get(
+        reverse("api:track-days") + f"?from={from_}&to={today()}&tz={TASHKENT}", **headers
+    ).json()
+
+    days = {d["date"]: d for d in body["days"]}
+    assert list(days) == [earlier, today()]
+    assert days[today()] == {
+        "date": today(),
+        "total": 5,
+        "manual": 2,
+        "prepPath": 3,
+        "bySkill": {"grammar": 1, "reading": 2, "writing": 1, "speaking": 1},
+    }
+    assert days[earlier]["bySkill"] == {"listening": 1}
+
+
+def test_days_needs_an_account_and_a_sane_range(client, user):
+    assert client.get(reverse("api:track-days")).status_code == 401
+    headers = auth(client)
+    bad = client.get(reverse("api:track-days") + "?from=2020-01-01&to=2026-12-10", **headers)
+    assert bad.status_code == 400
+    assert client.get(reverse("api:track-days") + "?tz=Not/AZone", **headers).status_code == 200
+
+
+def test_summary_counts_prep_path_work_too(client, user, site_work):
+    headers = auth(client)
+    post(client, {"skill": "writing", "date": today(), "task": "task2", "band": "5.5"}, headers)
+    post(client, {"skill": "reading", "date": today(), "correct": 30, "total": 40}, headers)
+
+    body = client.get(reverse("api:track-summary") + f"?tz={TASHKENT}", **headers).json()
+    skills = {s["skill"]: s for s in body["skills"]}
+
+    writing = skills["writing"]
+    assert writing["last7"]["count"] == 2
+    assert writing["last7"]["avgBand"] == 6.0  # 5.5 typed in, 6.5 graded on the site
+    assert {t["source"] for t in writing["trend"]} == {"manual", "prepPath"}
+
+    reading = skills["reading"]
+    assert reading["last7"]["count"] == 2
+    assert reading["last7"]["avgPct"] == 75.0  # 30/40 and 9/12
+    assert reading["last7"]["avgBand"] == 7.0  # only the 40-question result has a band
+
+    speaking = skills["speaking"]
+    assert speaking["last7"] == {"count": 1, "avgBand": None, "avgPct": None, "minutes": 5}
+
+
+def test_prep_path_is_private(client, user, other_user, site_work):
+    other = auth(client, "other@example.com")
+    body = client.get(reverse("api:track-entries") + "?include=prepPath", **other).json()
+    assert body["prepPath"] == []
+    assert client.get(reverse("api:track-days"), **other).json()["days"] == []
+
+
+def test_prep_path_reads_stay_flat_as_work_grows(
+    client, user, site_work, django_assert_max_num_queries
+):
+    from apps.attempts.models import AttemptStatus, TestAttempt
+    from apps.content.models import Test
+
+    tests = list(Test.objects.all()[:5])
+    for i, test in enumerate(tests):
+        TestAttempt.objects.create(
+            user=user,
+            test=test,
+            status=AttemptStatus.SUBMITTED,
+            submitted_at=timezone.now() - datetime.timedelta(hours=i),
+            expires_at=timezone.now(),
+            raw_score=1,
+            raw_total=2,
+        )
+    headers = auth(client)
+    # Auth and throttling take a few queries of their own; the track adds a fixed number.
+    with django_assert_max_num_queries(12):
+        body = client.get(reverse("api:track-entries") + "?include=prepPath", **headers).json()
+    assert len(body["prepPath"]) >= 8
+    with django_assert_max_num_queries(10):
+        client.get(reverse("api:track-days"), **headers)
+    with django_assert_max_num_queries(30):
+        client.get(reverse("api:track-summary"), **headers)
+    TestAttempt.objects.filter(user=user, raw_total=2).delete()
