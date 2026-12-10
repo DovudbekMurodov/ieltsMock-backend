@@ -22,6 +22,7 @@ urlpatterns = [
     path("course/", include("apps.courses.urls")),
     path("events/", analytics_views.record_event, name="event-record"),
     path("me/progress/", analytics_progress.my_progress, name="my-progress"),
+    path("track/", include("apps.tracking.urls")),
     path("tests/", content_views.test_list, name="test-list"),
     path("tests/<slug:slug>/", content_views.test_detail, name="test-detail"),
     path("writing/", writing_views.task_list, name="writing-list"),
