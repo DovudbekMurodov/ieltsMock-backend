@@ -12,6 +12,9 @@ class TelegramAccount(models.Model):
     )
     telegram_id = models.BigIntegerField(unique=True)
     username = models.CharField(max_length=64, blank=True)
+    # E.164, verified: it came from the Telegram contact the account owner
+    # shared themselves (contact.user_id == sender). Phone login looks it up.
+    phone = models.CharField(max_length=16, unique=True, null=True, blank=True)
     first_name = models.CharField(max_length=128, blank=True)
     last_name = models.CharField(max_length=128, blank=True)
     linked_at = models.DateTimeField(auto_now_add=True)
@@ -30,8 +33,10 @@ class LoginRequest(models.Model):
     """
 
     class Purpose(models.TextChoices):
-        LOGIN = "login"
-        LINK = "link"
+        LOGIN = "login"  # deep link / QR into the bot
+        PHONE = "phone"  # phone number typed on the site; the bot pushes the prompt
+        REGISTER = "register"  # new account: names on the site, phone from Telegram
+        LINK = "link"  # signed-in user attaches Telegram (and a verified phone)
 
     class Status(models.TextChoices):
         PENDING = "pending"
@@ -66,6 +71,10 @@ class LoginRequest(models.Model):
     # from anyone else is refused.
     telegram_id = models.BigIntegerField(null=True, blank=True)
     confirm_code = models.CharField(max_length=4)
+    # The signup form (register), the sender's Telegram profile once known.
+    data = models.JSONField(default=dict, blank=True)
+    # Verified phone, from a shared contact (register / link / first login).
+    phone = models.CharField(max_length=16, blank=True)
     ip = models.GenericIPAddressField(null=True, blank=True)
     user_agent = models.CharField(max_length=512, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)

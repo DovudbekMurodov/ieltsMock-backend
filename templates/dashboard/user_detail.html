@@ -1,17 +1,17 @@
 {% extends "dashboard/base.html" %}
 {% load icons audit_tags %}
 {% load charts %}
-{% block title %}{{ student.email|default:student }}{% endblock %}
+{% block title %}{% if student.first_name %}{{ student.first_name }} {{ student.last_name }}{% else %}{{ student.email|default:student }}{% endif %}{% endblock %}
 {% block eyebrow %}
   <a href="{% url 'dashboard:user-list' %}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}Students</a>
 {% endblock %}
-{% block heading %}{{ student.email|default:student }}{% endblock %}
+{% block heading %}{% if student.first_name %}{{ student.first_name }} {{ student.last_name }}{% else %}{{ student.email|default:student }}{% endif %}{% endblock %}
 {% block subheading %}
   <p class="text-gray-500">
-    {% if student.first_name %}{{ student.first_name }} {{ student.last_name }} · {% endif %}
+    {% if student.username %}@{{ student.username }} · {% endif %}
+    {% if student.email %}{{ student.email }} · {% endif %}
     joined {{ student.date_joined|date:"j M Y" }}
-    {% if student.target_band %} · target band {{ student.target_band }}{% endif %}
-    {% if student.telegram %} · Telegram: {% if student.telegram.username %}@{{ student.telegram.username }}{% else %}id {{ student.telegram.telegram_id }}{% endif %}{% endif %}
+    {% if student.telegram %} · Telegram: {% if student.telegram.username %}@{{ student.telegram.username }}{% else %}id {{ student.telegram.telegram_id }}{% endif %}{% if student.telegram.phone %} · {{ student.telegram.phone }} ✓{% endif %}{% endif %}
   </p>
 {% endblock %}
 
@@ -22,6 +22,13 @@
 {% endblock %}
 
 {% block content %}
+<dl class="card p-5 mb-6 grid grid-cols-2 sm:grid-cols-5 gap-4 text-sm">
+  <div><dt class="text-xs font-semibold text-gray-400 uppercase">Age</dt><dd class="mt-1 text-gray-900">{{ student.age|default:"—" }}{% if student.birth_year %} <span class="text-gray-400">({{ student.birth_year }})</span>{% endif %}</dd></div>
+  <div><dt class="text-xs font-semibold text-gray-400 uppercase">Target</dt><dd class="mt-1 text-gray-900">{{ student.target_band|default:"—" }}</dd></div>
+  <div><dt class="text-xs font-semibold text-gray-400 uppercase">Current level</dt><dd class="mt-1 text-gray-900">{{ student.current_band|default:"—" }}</dd></div>
+  <div><dt class="text-xs font-semibold text-gray-400 uppercase">Test type</dt><dd class="mt-1 text-gray-900">{{ student.get_test_type_display|default:"—" }}</dd></div>
+  <div><dt class="text-xs font-semibold text-gray-400 uppercase">Exam date</dt><dd class="mt-1 text-gray-900">{{ student.exam_date|date:"j M Y"|default:"—" }}</dd></div>
+</dl>
 {% if can_course %}{% include "dashboard/course/access_card.html" %}{% endif %}
 {% if trend %}
   <div class="card p-6 mb-4">
