@@ -11,7 +11,7 @@
     {% if student.first_name %}{{ student.first_name }} {{ student.last_name }} · {% endif %}
     joined {{ student.date_joined|date:"j M Y" }}
     {% if student.target_band %} · target band {{ student.target_band }}{% endif %}
-    {% if student.telegram %} · Telegram: {% if student.telegram.username %}@{{ student.telegram.username }}{% else %}id {{ student.telegram.telegram_id }}{% endif %}{% endif %}
+    {% if student.telegram %} · Telegram: {% if student.telegram.username %}@{{ student.telegram.username }}{% else %}id {{ student.telegram.telegram_id }}{% endif %}{% if student.telegram.phone %} · {{ student.telegram.phone }} ✓{% endif %}{% endif %}
   </p>
 {% endblock %}
 

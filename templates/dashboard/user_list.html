@@ -5,7 +5,7 @@
 
 {% block actions %}
 <form method="get" class="flex gap-2">
-  <input class="input !py-2 w-56" name="q" value="{{ query }}" placeholder="Search email or name" aria-label="Search students">
+  <input class="input !py-2 w-56" name="q" value="{{ query }}" placeholder="Search email, name or phone" aria-label="Search students">
   <button class="btn-secondary btn-md">Search</button>
 </form>
 {% endblock %}
@@ -29,7 +29,7 @@
             <a href="{% url 'dashboard:user-detail' student.pk %}" class="font-semibold text-gray-900 hover:text-coral-600">
               {{ student.email|default:student }}
             </a>
-            {% if student.telegram %}<span class="text-gray-400"> · Telegram{% if student.telegram.username %} @{{ student.telegram.username }}{% endif %}</span>{% endif %}
+            {% if student.telegram %}<span class="text-gray-400"> · Telegram{% if student.telegram.username %} @{{ student.telegram.username }}{% endif %}{% if student.telegram.phone %} · {{ student.telegram.phone }}{% endif %}</span>{% endif %}
             {% if student.first_name %}<span class="text-gray-400"> · {{ student.first_name }} {{ student.last_name }}</span>{% endif %}
             {% if student.is_staff %}<span class="badge bg-coral-50 text-coral-600 border border-coral-200 ml-1">staff</span>{% endif %}
           </td>

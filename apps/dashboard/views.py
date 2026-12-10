@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from django.contrib import messages
@@ -214,7 +215,10 @@ def user_list(request):
         users = users.filter(
             Q(email__icontains=query)
             | Q(first_name__icontains=query)
+            | Q(last_name__icontains=query)
             | Q(telegram__username__icontains=query.lstrip("@"))
+            # Phones are stored as +998901234567; match on the digits typed.
+            | (Q(telegram__phone__contains=digits) if (digits := re.sub(r"\D", "", query)) else Q())
         )
 
     return render(

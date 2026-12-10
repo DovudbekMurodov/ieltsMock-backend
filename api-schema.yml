@@ -391,10 +391,61 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/auth/telegram/phone/:
+    post:
+      operationId: telegramPhoneLogin
+      summary: 'Log in by phone: the bot prompts the account''s Telegram, if there
+        is one'
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramPhoneRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TelegramPhoneRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TelegramPhoneRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/auth/telegram/start/:
     post:
       operationId: telegramStart
-      summary: Start a Telegram sign-in (or link) request
+      summary: 'Start a Telegram request: login (deep link), register or link'
       tags:
       - auth
       requestBody:
@@ -414,6 +465,13 @@ paths:
       - {}
       responses:
         '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '400':
           content:
             application/json:
               schema:
@@ -2125,10 +2183,12 @@ components:
     PurposeEnum:
       enum:
       - login
+      - register
       - link
       type: string
       description: |-
         * `login` - login
+        * `register` - register
         * `link` - link
     RateRequest:
       type: object
@@ -2242,11 +2302,29 @@ components:
           type: boolean
       required:
       - enabled
+    TelegramPhoneRequestRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          minLength: 1
+      required:
+      - phone
     TelegramStartRequestRequest:
       type: object
       properties:
         purpose:
           $ref: '#/components/schemas/PurposeEnum'
+        first_name:
+          type: string
+          minLength: 1
+        last_name:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+          minLength: 1
       required:
       - purpose
     TokenValidity:
