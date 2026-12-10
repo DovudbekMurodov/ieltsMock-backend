@@ -204,16 +204,17 @@ def test_register_uses_the_reg_prefix_and_keeps_the_form_server_side(client):
     assert LoginRequest.objects.get().data["form"]["first_name"] == "Aliya"
 
 
-@pytest.mark.parametrize(
-    "form",
-    [
-        {"first_name": "", "last_name": "K"},
-        {"first_name": "A", "last_name": ""},
-        {"first_name": "A", "last_name": "K", "email": "not-an-email"},
-    ],
-)
-def test_register_needs_both_names_and_a_valid_email_if_any(client, form):
-    assert start(client, "register", **form).status_code == 400
+def test_register_refuses_a_malformed_email(client):
+    assert start(client, "register", email="not-an-email").status_code == 400
+
+
+def test_register_without_a_form_takes_the_names_from_telegram(client):
+    # The site now asks only for the phone; onboarding confirms the names.
+    _, login = register_flow(client, form={})
+
+    user = User.objects.get(telegram__telegram_id=TG_USER["id"])
+    assert (user.first_name, user.last_name) == ("Ali", "V")
+    assert login.json()["user"]["needs_onboarding"] is True
 
 
 def test_register_refuses_an_email_already_in_use(client, user):
@@ -678,13 +679,23 @@ def test_linking_refuses_someone_elses_phone(client, signed_in):
     assert (body["status"], body["reason"]) == ("denied", "phone_taken")
 
 
-def test_unlink_with_a_password(client, signed_in):
+def test_staff_with_a_password_can_unlink(client, signed_in):
+    signed_in.is_staff = True
+    signed_in.save()
     TelegramAccount.objects.create(user=signed_in, telegram_id=TG_USER["id"])
 
     response = client.delete(reverse("api:telegram:link"))
 
     assert response.status_code == 200
     assert response.json()["linked"] is False
+
+
+def test_students_cannot_unlink_even_with_a_password(client, signed_in):
+    # The SPA has no password login any more: Telegram is the student's way in.
+    TelegramAccount.objects.create(user=signed_in, telegram_id=TG_USER["id"])
+
+    assert client.get(reverse("api:telegram:link")).json()["canUnlink"] is False
+    assert client.delete(reverse("api:telegram:link")).status_code == 400
 
 
 def test_unlink_is_refused_when_telegram_is_the_only_way_in(client):

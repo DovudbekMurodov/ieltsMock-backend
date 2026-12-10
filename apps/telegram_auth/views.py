@@ -5,6 +5,7 @@ import logging
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.files.base import ContentFile
 from django.http import HttpResponse, HttpResponseForbidden
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -14,10 +15,13 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from apps.accounts import avatars
+from apps.accounts.serializers import UserSerializer
 from apps.accounts.tokens import issue
 from apps.accounts.views import _access_response
 from apps.analytics import events
 from apps.analytics.tracking import record
+from apps.common.throttles import WriteThrottle
 
 from . import bot, services
 from .models import LoginRequest, TelegramAccount
@@ -50,8 +54,10 @@ def config(request):
 
 
 class RegisterForm(serializers.Serializer):
-    first_name = serializers.CharField(max_length=150, trim_whitespace=True)
-    last_name = serializers.CharField(max_length=150, trim_whitespace=True)
+    # Optional: the site may send nothing and let onboarding ask, after the
+    # phone is verified. Telegram's own names are the fallback.
+    first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     email = serializers.EmailField(required=False, allow_blank=True)
 
     def validate_email(self, value):
@@ -277,14 +283,47 @@ def link(request):
     if request.method == "DELETE":
         if not services.can_unlink(user):
             return Response(
-                {
-                    "detail": "Avval email va parol o'rnating — aks holda hisobingizga "
-                    "kira olmay qolasiz."
-                },
+                {"detail": "Telegram — hisobingizga kirishning yagona yo'li, uni uzib bo'lmaydi."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         TelegramAccount.objects.filter(user=user).delete()
     return Response(_link_state(user))
+
+
+@extend_schema(
+    operation_id="useTelegramPhoto",
+    summary="Use the linked Telegram account's profile photo as the avatar",
+    request=None,
+    responses={200: UserSerializer, 400: dict, 404: dict, 503: dict},
+)
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+@throttle_classes([WriteThrottle])
+def photo(request):
+    user = request.user
+    account = TelegramAccount.objects.filter(user=user).first()
+    if account is None:
+        return Response({"detail": "Telegram ulanmagan."}, status=status.HTTP_400_BAD_REQUEST)
+    if not bot.is_enabled():
+        return Response(DISABLED, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    try:
+        data = bot.profile_photo(account.telegram_id, max_bytes=avatars.MAX_BYTES)
+    except bot.TelegramError as exc:
+        logger.warning("Telegram photo unavailable: %s", exc)
+        return Response(
+            {"detail": "Telegram bilan bog'lanib bo'lmadi. Keyinroq urinib ko'ring."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    if not data:
+        return Response(
+            {"detail": "Telegram'da profil rasmi topilmadi."}, status=status.HTTP_404_NOT_FOUND
+        )
+    try:
+        normalised = avatars.normalise(ContentFile(data, name="telegram.jpg"))
+    except avatars.AvatarRejected as rejected:
+        return Response({"detail": rejected.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
+    avatars.store(user, normalised)
+    return Response(UserSerializer(user, context={"request": request}).data)
 
 
 @csrf_exempt

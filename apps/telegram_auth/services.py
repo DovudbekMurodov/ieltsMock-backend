@@ -224,10 +224,12 @@ def _create_registered_user(login_request):
 
     try:
         with transaction.atomic():
+            # The names come from the form when the site sent them, else from
+            # Telegram; onboarding asks the student to confirm either way.
             user = User(
                 email=email,
-                first_name=(form.get("first_name") or "")[:150],
-                last_name=(form.get("last_name") or "")[:150],
+                first_name=(form.get("first_name") or profile.get("first_name") or "")[:150],
+                last_name=(form.get("last_name") or profile.get("last_name") or "")[:150],
             )
             # No password: the account is entered through Telegram (or the
             # phone number) until the student sets one.
@@ -606,8 +608,12 @@ def _profile_fields(sender):
 
 
 def can_unlink(user) -> bool:
-    """Only if the account can still be entered some other way."""
-    return bool(user.email) and user.has_usable_password()
+    """Only if the account can still be entered some other way.
+
+    Students sign in through Telegram only (the SPA has no password form any
+    more), so only staff, who have the dashboard's password login, may unlink.
+    """
+    return user.is_staff and bool(user.email) and user.has_usable_password()
 
 
 # --- device summary ----------------------------------------------------------

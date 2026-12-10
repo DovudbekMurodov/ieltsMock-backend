@@ -81,3 +81,20 @@ def normalise(upload) -> ContentFile:
     # lands on one name, and a filename can never smuggle a path.
     digest = hashlib.sha256(payload).hexdigest()[:32]
     return ContentFile(payload, name=f"{digest}.jpg")
+
+
+def store(user, content: ContentFile) -> None:
+    """Point ``user.avatar`` at a normalised image.
+
+    Storage appends a random suffix when a name is taken, which would turn
+    content-addressing into one copy per upload. Reusing the existing blob is
+    what actually makes the dedupe true.
+    """
+    from django.core.files.storage import default_storage
+
+    target = f"avatars/{content.name}"
+    if default_storage.exists(target):
+        user.avatar.name = target
+        user.save(update_fields=["avatar"])
+    else:
+        user.avatar.save(content.name, content, save=True)

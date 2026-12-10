@@ -10,4 +10,5 @@ urlpatterns = [
     path("phone/", views.phone_login, name="phone"),
     path("status/<uuid:request_id>/", views.request_status, name="status"),
     path("link/", views.link, name="link"),
+    path("photo/", views.photo, name="photo"),
 ]

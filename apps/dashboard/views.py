@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth import authenticate
@@ -10,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.accounts.models import TestType
 from apps.attempts.models import AttemptStatus, TestAttempt
 from apps.common.models import PublishStatus
 from apps.content.enums import Skill
@@ -199,6 +201,8 @@ def user_list(request):
     from django.contrib.auth import get_user_model
 
     query = request.GET.get("q", "").strip()
+    target = request.GET.get("target", "").strip()
+    test_type = request.GET.get("type", "").strip()
     users = (
         get_user_model()
         # Annotation names must not collide with the related_name they count.
@@ -216,13 +220,33 @@ def user_list(request):
             Q(email__icontains=query)
             | Q(first_name__icontains=query)
             | Q(last_name__icontains=query)
+            | Q(username__icontains=query.lstrip("@"))
             | Q(telegram__username__icontains=query.lstrip("@"))
             # Phones are stored as +998901234567; match on the digits typed.
             | (Q(telegram__phone__contains=digits) if (digits := re.sub(r"\D", "", query)) else Q())
         )
+    if target:
+        try:
+            users = users.filter(target_band=Decimal(target))
+        except InvalidOperation:
+            target = ""
+    if test_type in TestType.values:
+        users = users.filter(test_type=test_type)
+    else:
+        test_type = ""
 
     return render(
-        request, "dashboard/user_list.html", page_context(request, users=users[:100], query=query)
+        request,
+        "dashboard/user_list.html",
+        page_context(
+            request,
+            users=users[:100],
+            query=query,
+            target=target,
+            test_type=test_type,
+            targets=[f"{band / 2:.1f}" for band in range(10, 19)],
+            test_types=TestType.choices,
+        ),
     )
 
 

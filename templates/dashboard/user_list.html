@@ -5,8 +5,16 @@
 
 {% block actions %}
 <form method="get" class="flex gap-2">
-  <input class="input !py-2 w-56" name="q" value="{{ query }}" placeholder="Search email, name or phone" aria-label="Search students">
-  <button class="btn-secondary btn-md">Search</button>
+  <input class="input !py-2 w-56" name="q" value="{{ query }}" placeholder="Search name, @username or phone" aria-label="Search students">
+  <select class="input !py-2 w-32" name="target" aria-label="Target band">
+    <option value="">Any target</option>
+    {% for band in targets %}<option value="{{ band }}"{% if band == target %} selected{% endif %}>{{ band }}</option>{% endfor %}
+  </select>
+  <select class="input !py-2 w-40" name="type" aria-label="Test type">
+    <option value="">Any test type</option>
+    {% for value, label in test_types %}<option value="{{ value }}"{% if value == test_type %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="btn-secondary btn-md">Filter</button>
 </form>
 {% endblock %}
 
@@ -27,13 +35,14 @@
         <tr class="hover:bg-gray-50">
           <td class="px-4 py-3">
             <a href="{% url 'dashboard:user-detail' student.pk %}" class="font-semibold text-gray-900 hover:text-coral-600">
-              {{ student.email|default:student }}
+              {% if student.first_name %}{{ student.first_name }} {{ student.last_name }}{% else %}{{ student.email|default:student }}{% endif %}
             </a>
-            {% if student.telegram %}<span class="text-gray-400"> · Telegram{% if student.telegram.username %} @{{ student.telegram.username }}{% endif %}{% if student.telegram.phone %} · {{ student.telegram.phone }}{% endif %}</span>{% endif %}
-            {% if student.first_name %}<span class="text-gray-400"> · {{ student.first_name }} {{ student.last_name }}</span>{% endif %}
+            {% if student.username %}<span class="text-gray-400"> · @{{ student.username }}</span>{% endif %}
+            {% if student.telegram %}<span class="text-gray-400"> · Telegram{% if student.telegram.phone %} {{ student.telegram.phone }}{% endif %}</span>{% endif %}
+            {% if student.first_name and student.email %}<span class="text-gray-400"> · {{ student.email }}</span>{% endif %}
             {% if student.is_staff %}<span class="badge bg-coral-50 text-coral-600 border border-coral-200 ml-1">staff</span>{% endif %}
           </td>
-          <td class="px-4 py-3 text-gray-600">{{ student.target_band|default:"—" }}</td>
+          <td class="px-4 py-3 text-gray-600">{{ student.target_band|default:"—" }}{% if student.test_type %} <span class="text-gray-400">· {{ student.get_test_type_display }}</span>{% endif %}</td>
           <td class="px-4 py-3 text-gray-600">{{ student.attempt_total }}</td>
           <td class="px-4 py-3 text-gray-600">{{ student.avg_band|floatformat:1|default:"—" }}</td>
           <td class="px-4 py-3 text-gray-400">{{ student.date_joined|date:"j M Y" }}</td>

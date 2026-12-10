@@ -85,7 +85,10 @@ class BulkWordsSerializer(serializers.Serializer):
 
 
 def _owner_name(user) -> str:
-    # Only a first name is ever shown to other students -- never the email.
+    # Only the public username (or else a first name) is ever shown to other
+    # students -- never the email or the phone.
+    if user.username:
+        return f"@{user.username}"
     return (user.first_name or "").strip() or "PrepPath student"
 
 

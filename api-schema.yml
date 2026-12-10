@@ -442,6 +442,42 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/auth/telegram/photo/:
+    post:
+      operationId: useTelegramPhoto
+      summary: Use the linked Telegram account's profile photo as the avatar
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/auth/telegram/start/:
     post:
       operationId: telegramStart
@@ -515,6 +551,29 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/auth/username/:
+    get:
+      operationId: checkUsername
+      summary: Is a username free?
+      parameters:
+      - in: query
+        name: username
+        schema:
+          type: string
+          minLength: 1
+        required: true
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsernameCheck'
           description: ''
   /api/v1/auth/verify/:
     post:
@@ -2118,17 +2177,35 @@ components:
     PatchedUserRequest:
       type: object
       properties:
+        username:
+          type: string
+          nullable: true
+          maxLength: 20
         first_name:
           type: string
           maxLength: 150
         last_name:
           type: string
           maxLength: 150
+        birth_year:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
         target_band:
           type: string
           format: decimal
           pattern: ^-?\d{0,1}(?:\.\d{0,1})?$
           nullable: true
+        current_band:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,1})?$
+          nullable: true
+        test_type:
+          oneOf:
+          - $ref: '#/components/schemas/TestTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         exam_date:
           type: string
           format: date
@@ -2327,6 +2404,14 @@ components:
           minLength: 1
       required:
       - purpose
+    TestTypeEnum:
+      enum:
+      - academic
+      - general
+      type: string
+      description: |-
+        * `academic` - Academic
+        * `general` - General Training
     TokenValidity:
       type: object
       properties:
@@ -2346,6 +2431,10 @@ components:
           readOnly: true
           nullable: true
           title: Email address
+        username:
+          type: string
+          nullable: true
+          maxLength: 20
         first_name:
           type: string
           maxLength: 150
@@ -2357,11 +2446,29 @@ components:
           format: uri
           nullable: true
           readOnly: true
+        phone:
+          type: string
+          nullable: true
+          readOnly: true
+        birth_year:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
         target_band:
           type: string
           format: decimal
           pattern: ^-?\d{0,1}(?:\.\d{0,1})?$
           nullable: true
+        current_band:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,1})?$
+          nullable: true
+        test_type:
+          oneOf:
+          - $ref: '#/components/schemas/TestTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         exam_date:
           type: string
           format: date
@@ -2389,6 +2496,9 @@ components:
           additionalProperties: {}
           nullable: true
           readOnly: true
+        needs_onboarding:
+          type: boolean
+          readOnly: true
       required:
       - avatar
       - course
@@ -2396,6 +2506,24 @@ components:
       - email
       - id
       - is_staff
+      - needs_onboarding
+      - phone
+    UsernameCheck:
+      type: object
+      properties:
+        username:
+          type: string
+        available:
+          type: boolean
+          readOnly: true
+        detail:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - available
+      - detail
+      - username
     VerifyRequestRequest:
       type: object
       properties:
