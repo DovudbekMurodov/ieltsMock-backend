@@ -434,3 +434,26 @@ def test_an_unpublished_draft_is_never_served_while_being_edited(staff_client, c
     staff_client.post(reverse("dashboard:hx-question-create", args=[group.pk]))
 
     assert client.get(reverse("api:test-detail", args=[draft.slug])).status_code == 404
+
+
+def test_sidebar_uses_one_svg_icon_set(staff_client):
+    html = staff_client.get(reverse("dashboard:overview")).content.decode()
+    nav = html[html.index('aria-label="Dashboard"') : html.index("</nav>")]
+    # Every nav link draws an inline SVG; no unicode glyphs or emoji left.
+    assert nav.count('class="nav-link') == nav.count('<span class="nav-icon"><svg')
+    for glyph in "◴▤▶✎◌♪◈✍◔◳◎○◑◆⇧▣":
+        assert glyph not in nav
+    assert 'aria-current="page"' in nav
+
+
+def test_icon_tag_hides_decorative_icons_and_names_labelled_ones():
+    from django.template import Context, Template, TemplateSyntaxError
+
+    out = Template('{% load icons %}{% icon "x" %}|{% icon "lock" label="Blocked" %}').render(
+        Context()
+    )
+    plain, labelled = out.split("|")
+    assert 'aria-hidden="true"' in plain and "role=" not in plain
+    assert 'role="img" aria-label="Blocked"' in labelled and "<title>Blocked</title>" in labelled
+    with pytest.raises(TemplateSyntaxError):
+        Template('{% load icons %}{% icon "nope" %}').render(Context())

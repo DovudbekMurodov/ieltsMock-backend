@@ -1,4 +1,5 @@
 {% extends "dashboard/base.html" %}
+{% load icons %}
 {% block title %}Speaking{% endblock %}
 {% block heading %}Speaking topics{% endblock %}
 {% block subheading %}<p class="text-gray-500">Part 1, cue card and Part 3 question sets.</p>{% endblock %}
@@ -19,7 +20,7 @@
         <p class="text-xs text-gray-400 font-medium">{{ topic.item_total }} items</p>
       </a>
       <div class="mt-4 pt-3 border-t border-gray-100 flex justify-end">
-        <a href="{% url 'dashboard:paper-preview' "speaking" topic.slug %}" class="text-xs font-semibold text-coral-600 hover:text-coral-700">Preview &amp; export →</a>
+        <a href="{% url 'dashboard:paper-preview' "speaking" topic.slug %}" class="inline-flex items-center gap-1 text-xs font-semibold text-coral-600 hover:text-coral-700">Preview &amp; export {% icon "arrow-right" size=14 %}</a>
       </div>
     </div>
   {% endfor %}

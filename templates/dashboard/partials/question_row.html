@@ -1,16 +1,17 @@
+{% load icons %}
 <div data-id="{{ question.pk }}" class="rounded-xl border border-gray-200 p-3">
   <div class="flex items-center gap-2 mb-2">
-    <button type="button" data-drag-handle class="cursor-grab text-gray-300 hover:text-gray-500 text-xs" aria-hidden="true">⠿</button>
+    <button type="button" data-drag-handle class="icon-btn cursor-grab" aria-hidden="true">{% icon "grip-vertical" size=16 %}</button>
     <span class="text-xs font-bold text-gray-500 bg-gray-100 rounded-full h-5 min-w-5 px-1.5 flex items-center justify-center">
       {{ question.number }}
     </span>
     <div class="ml-auto flex items-center gap-1">
-      <button type="button" data-move="up" class="text-gray-300 hover:text-gray-600 px-1 text-xs" aria-label="Move question up">↑</button>
-      <button type="button" data-move="down" class="text-gray-300 hover:text-gray-600 px-1 text-xs" aria-label="Move question down">↓</button>
-      <button type="button" class="text-gray-300 hover:text-red-500 px-1 text-xs" aria-label="Delete question"
+      <button type="button" data-move="up" class="icon-btn" aria-label="Move question up">{% icon "arrow-up" size=14 %}</button>
+      <button type="button" data-move="down" class="icon-btn" aria-label="Move question down">{% icon "arrow-down" size=14 %}</button>
+      <button type="button" class="icon-btn icon-btn--danger" aria-label="Delete question"
               hx-delete="{% url 'dashboard:hx-question' question.pk %}"
               hx-confirm="Delete question {{ question.number }}?"
-              hx-target="#group-{{ group.pk }}" hx-swap="outerHTML">✕</button>
+              hx-target="#group-{{ group.pk }}" hx-swap="outerHTML">{% icon "x" size=14 %}</button>
     </div>
   </div>
 
@@ -77,9 +78,9 @@
                  hx-post="{% url 'dashboard:hx-key-save' key.pk %}"
                  hx-trigger="change, keyup changed delay:600ms"
                  hx-swap="none">
-          <button type="button" class="text-gray-300 hover:text-red-500 text-xs px-1" aria-label="Remove answer"
+          <button type="button" class="icon-btn icon-btn--danger" aria-label="Remove answer"
                   hx-delete="{% url 'dashboard:hx-key-delete' key.pk %}"
-                  hx-target="#group-{{ group.pk }}" hx-swap="outerHTML">✕</button>
+                  hx-target="#group-{{ group.pk }}" hx-swap="outerHTML">{% icon "x" size=14 %}</button>
         </div>
       {% endfor %}
       <form class="flex items-center gap-2"

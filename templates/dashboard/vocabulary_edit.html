@@ -1,7 +1,8 @@
 {% extends "dashboard/base.html" %}
+{% load icons %}
 {% block title %}{{ section.title }}{% endblock %}
 {% block eyebrow %}
-  <a href="{% url 'dashboard:vocabulary-list' %}" class="text-sm text-gray-400 hover:text-coral-600">← Vocabulary</a>
+  <a href="{% url 'dashboard:vocabulary-list' %}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}Vocabulary</a>
 {% endblock %}
 {% block heading %}{{ section.title }}{% endblock %}
 {% block subheading %}

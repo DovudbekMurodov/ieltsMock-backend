@@ -1,4 +1,5 @@
 {% extends "dashboard/base.html" %}
+{% load icons %}
 {% block title %}{{ page_title }}{% endblock %}
 {% block heading %}{{ page_title }}{% endblock %}
 {% block subheading %}<p class="text-gray-500">Only published tests reach the app.</p>{% endblock %}
@@ -27,7 +28,7 @@
           </div>
         </a>
         <div class="mt-4 pt-3 border-t border-gray-100 flex justify-end">
-          <a href="{% url 'dashboard:paper-preview' "test" test.pk %}" class="text-xs font-semibold text-coral-600 hover:text-coral-700">Preview &amp; export →</a>
+          <a href="{% url 'dashboard:paper-preview' "test" test.pk %}" class="inline-flex items-center gap-1 text-xs font-semibold text-coral-600 hover:text-coral-700">Preview &amp; export {% icon "arrow-right" size=14 %}</a>
         </div>
       </div>
     {% endfor %}

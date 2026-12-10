@@ -1,8 +1,9 @@
 {% extends "dashboard/base.html" %}
+{% load icons %}
 {% load charts %}
 {% block title %}{{ test.title }} · analytics{% endblock %}
 {% block eyebrow %}
-  <a href="{% url 'dashboard:test-edit' test.pk %}" class="text-sm text-gray-400 hover:text-coral-600">← Editor</a>
+  <a href="{% url 'dashboard:test-edit' test.pk %}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}Editor</a>
 {% endblock %}
 {% block heading %}{{ test.title }}{% endblock %}
 {% block subheading %}<p class="text-gray-500">{{ attempts }} submitted attempt{{ attempts|pluralize }}.</p>{% endblock %}
