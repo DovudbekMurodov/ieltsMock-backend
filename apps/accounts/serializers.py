@@ -55,6 +55,8 @@ class RegisterSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ("email", "password", "first_name", "last_name", "target_band")
+        # The model allows no email (Telegram accounts); signing up here does not.
+        extra_kwargs = {"email": {"required": True, "allow_null": False, "allow_blank": False}}
 
     def create(self, validated_data):
         password = validated_data.pop("password")
