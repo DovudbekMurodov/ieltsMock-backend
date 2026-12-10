@@ -1,4 +1,4 @@
-{# Bulk move. Checkboxes on the cards join this form through form="move-form". #}
+{% load folder_tags %}{# Bulk move. Checkboxes on the cards join this form through form="move-form". #}
 <form id="move-form" method="post" action="{% url 'dashboard:hx-folder-items-move' skill %}"
       class="fixed bottom-4 inset-x-4 md:left-72 z-30 mx-auto max-w-3xl card px-4 py-3 flex flex-wrap items-center gap-3 border-coral-200 bg-white/95 backdrop-blur shadow-lg"
       x-show="picked.length" x-cloak>
@@ -6,11 +6,7 @@
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
   <p class="text-sm font-semibold text-gray-800"><span x-text="picked.length"></span> ta tanlandi</p>
   <label class="text-sm text-gray-500" for="move-target">Ko'chirish:</label>
-  <select id="move-target" name="target" class="input !w-auto min-w-[12rem]" required>
-    <option value="">Papkani tanlang…</option>
-    {% for target in move_targets %}<option value="{{ target.pk }}">{{ target.title }}</option>{% endfor %}
-    <option value="none">Papkasiz</option>
-  </select>
+  <div class="min-w-[14rem] flex-1 sm:flex-none">{% folder_picker "target" move_targets skill=skill input_id="move-target" up=True %}</div>
   <button class="btn-primary btn-sm">Ko'chirish</button>
   <button type="button" class="btn-secondary btn-sm" @click="picked = []">Bekor qilish</button>
 </form>

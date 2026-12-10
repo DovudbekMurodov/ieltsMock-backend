@@ -7,11 +7,13 @@ from apps.speaking.models import SpeakingCueCard, SpeakingItem, SpeakingTopic
 from apps.vocabulary.models import VocabularySection, VocabularyWord
 from apps.writing.models import WritingModelAnswer, WritingTask
 
+from .folder_fields import FolderFormMixin
+
 TEXT_INPUT = {"class": "input"}
 TEXTAREA = {"class": "input", "rows": 3}
 
 
-class TestForm(forms.ModelForm):
+class TestForm(FolderFormMixin, forms.ModelForm):
     """No slug field: the URL is made from the title and never typed.
 
     Inventing a unique URL by hand for every test is a chore with nothing at
@@ -22,10 +24,14 @@ class TestForm(forms.ModelForm):
     so renaming a test must not break the links to it.
     """
 
+    folder_skills = ("reading", "listening")
+    skill_field = "skill"
+
     def save(self, commit=True):
         test = super().save(commit=False)
         if not test.slug:
             test.slug = unique_slug(Test, test.title)
+        self.place_in_folder(test)
         if commit:
             test.save()
             self._save_m2m()
@@ -33,7 +39,7 @@ class TestForm(forms.ModelForm):
 
     class Meta:
         model = Test
-        fields = ("title", "skill", "description", "time_limit_minutes", "difficulty")
+        fields = ("title", "skill", "pack", "description", "time_limit_minutes", "difficulty")
         widgets = {
             "title": forms.TextInput(attrs=TEXT_INPUT),
             "skill": forms.Select(attrs=TEXT_INPUT),
@@ -197,11 +203,21 @@ def parse_words(text: str) -> tuple[list[dict], list[str]]:
     return rows, rejected
 
 
-class WritingTaskForm(forms.ModelForm):
+class WritingTaskForm(FolderFormMixin, forms.ModelForm):
+    folder_skills = ("writing",)
+
+    def save(self, commit=True):
+        task = super().save(commit=False)
+        self.place_in_folder(task)
+        if commit:
+            task.save()
+            self._save_m2m()
+        return task
+
     class Meta:
         model = WritingTask
         fields = (
-            "slug", "task_number", "type", "prompt", "image",
+            "slug", "pack", "task_number", "type", "prompt", "image",
             "suggested_time_minutes", "target_words", "status", "reveal_policy",
         )
         widgets = {
@@ -227,10 +243,20 @@ class WritingModelAnswerForm(forms.ModelForm):
         }
 
 
-class SpeakingTopicForm(forms.ModelForm):
+class SpeakingTopicForm(FolderFormMixin, forms.ModelForm):
+    folder_skills = ("speaking",)
+
+    def save(self, commit=True):
+        topic = super().save(commit=False)
+        self.place_in_folder(topic)
+        if commit:
+            topic.save()
+            self._save_m2m()
+        return topic
+
     class Meta:
         model = SpeakingTopic
-        fields = ("title", "slug", "order", "status")
+        fields = ("title", "slug", "pack", "order", "status")
         widgets = {
             "title": forms.TextInput(attrs=TEXT_INPUT),
             "slug": forms.TextInput(attrs=TEXT_INPUT),

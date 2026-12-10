@@ -3,7 +3,8 @@
 {% block heading %}New test{% endblock %}
 {% block subheading %}
   <p class="text-gray-500">
-    Saved as a draft. Nothing is served until you publish it, and the URL is made from the title.
+    Saved as a draft. Nothing is served until you publish it, and the URL is made from the title.{% if folder %}
+    Goes into <strong class="text-gray-700">{{ folder.title }}</strong>.{% endif %}
   </p>
 {% endblock %}
 
@@ -25,7 +26,7 @@
         {% for e in form.title.errors %}<p class="text-xs text-red-600 mt-1">{{ e }}</p>{% endfor %}
       </div>
 
-      <div class="grid gap-4 sm:grid-cols-3">
+      <div class="grid gap-4 sm:grid-cols-2">
         {% for field in form %}
           {% if field.name != "title" and field.name != "description" %}
             <div>
@@ -95,7 +96,7 @@
 
   <div class="flex gap-2">
     <button type="submit" class="btn-primary btn-md">Create draft</button>
-    <a href="{% url 'dashboard:test-list' %}" class="btn-secondary btn-md">Cancel</a>
+    <a href="{{ cancel_url }}" class="btn-secondary btn-md">Cancel</a>
   </div>
 </form>
 {% endblock %}

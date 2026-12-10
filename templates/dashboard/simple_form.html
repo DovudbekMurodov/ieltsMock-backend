@@ -1,7 +1,7 @@
 {% extends "dashboard/base.html" %}
 {% block title %}{{ heading }}{% endblock %}
 {% block heading %}{{ heading }}{% endblock %}
-{% block subheading %}<p class="text-gray-500">Saved as a draft until you publish it.</p>{% endblock %}
+{% block subheading %}<p class="text-gray-500">Saved as a draft until you publish it.{% if folder %} Goes into <strong class="text-gray-700">{{ folder.title }}</strong>.{% endif %}</p>{% endblock %}
 
 {% block content %}
 <form method="post" enctype="multipart/form-data" class="card p-6 max-w-2xl space-y-4">
@@ -16,7 +16,7 @@
   {% endfor %}
   <div class="flex gap-2 pt-2">
     <button type="submit" class="btn-primary btn-md">Create</button>
-    <a href="{% url cancel_url %}" class="btn-secondary btn-md">Cancel</a>
+    <a href="{% if cancel_href %}{{ cancel_href }}{% else %}{% url cancel_url %}{% endif %}" class="btn-secondary btn-md">Cancel</a>
   </div>
 </form>
 {% endblock %}

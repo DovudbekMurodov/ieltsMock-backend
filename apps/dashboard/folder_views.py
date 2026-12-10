@@ -14,7 +14,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, Max, Q
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -33,6 +33,8 @@ LOOSE = "none"
 
 SKILLS = {
     "reading": {
+        "create": "dashboard:test-create",
+        "new": "New test",
         "label": "Reading",
         "title": "Reading tests",
         "list": "dashboard:test-list",
@@ -41,6 +43,8 @@ SKILLS = {
         "nouns": "tests",
     },
     "listening": {
+        "create": "dashboard:test-create",
+        "new": "New test",
         "label": "Listening",
         "title": "Listening tests",
         "list": "dashboard:listening-list",
@@ -49,6 +53,8 @@ SKILLS = {
         "nouns": "tests",
     },
     "writing": {
+        "create": "dashboard:writing-create",
+        "new": "New task",
         "label": "Writing",
         "title": "Writing tasks",
         "list": "dashboard:writing-list",
@@ -57,6 +63,8 @@ SKILLS = {
         "nouns": "tasks",
     },
     "speaking": {
+        "create": "dashboard:speaking-create",
+        "new": "New topic",
         "label": "Speaking",
         "title": "Speaking topics",
         "list": "dashboard:speaking-list",
@@ -110,6 +118,19 @@ def folder_url(skill, key):
 
 def list_url(skill):
     return reverse(SKILLS[skill]["list"])
+
+
+def item_home(skill, pack_id):
+    """Where "back" goes from an item: its folder, or the skill's folder grid."""
+    return folder_url(skill, pack_id) if pack_id else list_url(skill)
+
+
+def requested_folder(request, skills):
+    """The folder a "New test" button inside a folder asked for (``?folder=``)."""
+    key = request.GET.get("folder", "")
+    if not key.isdigit():
+        return None
+    return Pack.objects.filter(pk=int(key), skill__in=skills).first()
 
 
 def skill_or_404(skill):
@@ -263,8 +284,13 @@ def user_search(request, pk):
 @require_POST
 def folder_create(request, skill):
     skill_or_404(skill)
+    # The folder picker on the content forms creates one in place and wants
+    # the new folder back, not a page.
+    wants_json = "application/json" in request.headers.get("Accept", "")
     title = request.POST.get("title", "").strip()[:200]
     if not title:
+        if wants_json:
+            return JsonResponse({"error": "Papka nomini yozing."}, status=400)
         messages.error(request, "Papka nomini yozing.")
         return redirect(list_url(skill))
     last = Pack.objects.filter(skill=skill).aggregate(m=Max("order"))["m"]
@@ -274,6 +300,10 @@ def folder_create(request, skill):
         title=title,
         order=0 if last is None else last + 1,
     )
+    if wants_json:
+        return JsonResponse(
+            {"id": str(folder.pk), "title": folder.title, "skill": skill}, status=201
+        )
     messages.success(request, f"“{title}” papkasi yaratildi.")
     return redirect(folder_url(skill, folder.pk))
 

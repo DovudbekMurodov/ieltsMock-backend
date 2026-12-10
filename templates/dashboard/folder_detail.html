@@ -1,5 +1,5 @@
 {% extends "dashboard/base.html" %}
-{% load icons %}
+{% load icons folder_tags %}
 {% block title %}{% if folder %}{{ folder.title }}{% else %}Papkasiz{% endif %} · {{ meta.label }}{% endblock %}
 {% block eyebrow %}
   <a href="{% url meta.list %}" class="inline-flex items-center gap-1 text-xs font-semibold text-gray-400 hover:text-coral-600 mb-1">{% icon "arrow-left" size=13 %} {{ meta.title }}</a>
@@ -9,8 +9,9 @@
 {% endblock %}
 {% block subheading %}<p class="text-gray-500">{{ items|length }} {{ meta.nouns }}{% if not folder %} · papkaga kirmagan, hamma ko'radi{% endif %}</p>{% endblock %}
 {% block actions %}
-  {% if folder %}
   <div class="flex flex-wrap gap-2" x-data="{ rename: false, remove: false }">
+    <a href="{% url meta.create %}?skill={{ skill }}{% if folder %}&amp;folder={{ folder.pk }}{% endif %}" class="btn-primary btn-md">{% icon "plus" size=16 %} {{ meta.new }}</a>
+  {% if folder %}
     <button type="button" class="btn-secondary btn-md" @click="rename = !rename; remove = false">Nomini o'zgartirish</button>
     <button type="button" class="btn-danger btn-md" @click="remove = !remove; rename = false">{% icon "trash-2" size=15 %} O'chirish</button>
     <form x-show="rename" x-cloak method="post" action="{% url 'dashboard:hx-folder-rename' folder.pk %}" class="w-full card p-3 grid gap-2">
@@ -23,19 +24,15 @@
       {% csrf_token %}
       {% if items %}
         <p class="text-sm text-gray-600">Papkada {{ items|length }} ta element bor. O'chirishdan oldin ularni qayerga ko'chiramiz?</p>
-        <select name="move_to" class="input" required>
-          <option value="">Papkani tanlang…</option>
-          {% for target in move_targets %}<option value="{{ target.pk }}">{{ target.title }}</option>{% endfor %}
-          <option value="none">Papkasiz</option>
-        </select>
+        {% folder_picker "move_to" move_targets skill=skill input_id="delete-move-to" %}
         <div><button class="btn-danger btn-sm">Ko'chirib, papkani o'chirish</button></div>
       {% else %}
         <p class="text-sm text-gray-600">Papka bo'sh. O'chirilsinmi?</p>
         <div><button class="btn-danger btn-sm">Ha, o'chirish</button></div>
       {% endif %}
     </form>
-  </div>
   {% endif %}
+  </div>
 {% endblock %}
 
 {% block content %}

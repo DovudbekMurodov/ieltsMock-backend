@@ -1,0 +1,41 @@
+{% load icons %}{# Searchable folder picker. Behaviour: static/dashboard/folder-picker.js #}
+<div class="relative" x-data="folderPicker(JSON.parse($el.dataset.config))" data-config="{{ config }}" x-id="['folder-list', 'folder-opt']"
+     @click.outside="close()" @keydown.escape="if (open) { $event.preventDefault(); $event.stopPropagation(); close(true) }">
+  <input type="hidden" name="{{ name }}" value="{{ value }}" x-ref="input" {% if required %}data-required{% endif %}>
+  <button type="button" id="{{ id }}" class="input flex items-center justify-between gap-2 text-left"
+          aria-haspopup="listbox" :aria-expanded="open.toString()" aria-expanded="false"
+          @click="toggle()" @keydown.down.prevent="show()" @keydown.up.prevent="show()">
+    <span class="inline-flex min-w-0 items-center gap-2">
+      <span class="shrink-0 text-gray-400">{% icon "folder" size=15 %}</span>
+      <span class="truncate" :class="selected() ? 'text-gray-900' : 'text-gray-400'" x-text="label()">…</span>
+    </span>
+    <span class="shrink-0 text-gray-400">{% icon "chevron-down" size=15 %}</span>
+  </button>
+
+  <div x-show="open" x-cloak x-transition.opacity.duration.100ms
+       class="absolute left-0 z-40 {% if up %} bottom-full mb-1 {% else %} mt-1 {% endif %} w-full min-w-[16rem] rounded-2xl border border-gray-200 bg-white p-2 shadow-lg">
+    <div class="relative">
+      <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400">{% icon "search" size=14 %}</span>
+      <input type="text" x-ref="search" x-model="query" autocomplete="off" spellcheck="false"
+             class="input !py-1.5 !pl-8 text-sm" placeholder="Papkani qidirish…" aria-label="Papkani qidirish"
+             role="combobox" aria-autocomplete="list" :aria-controls="$id('folder-list')" aria-expanded="true"
+             :aria-activedescendant="results()[active] ? $id('folder-opt', active) : null"
+             @input.stop="active = 0" @keyup.stop @change.stop
+             @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
+             @keydown.enter.prevent="choose(active)" @keydown.tab="close()">
+    </div>
+    <ul role="listbox" :id="$id('folder-list')" class="mt-1 max-h-64 overflow-y-auto" aria-label="Papkalar">
+      <template x-for="(opt, i) in results()" :key="opt.id">
+        <li role="option" :id="$id('folder-opt', i)" :aria-selected="(opt.id === value).toString()"
+            class="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-sm"
+            :class="i === active ? 'bg-coral-50 text-coral-700' : (opt.create ? 'text-coral-600' : 'text-gray-700')"
+            @mousedown.prevent="choose(i)" @mousemove="active = i">
+          <span class="truncate" :class="opt.none && 'italic'" x-text="opt.title"></span>
+          <span x-show="opt.id === value" class="shrink-0">{% icon "check" size=14 %}</span>
+        </li>
+      </template>
+    </ul>
+    <p x-show="!results().length" class="px-3 py-2 text-sm text-gray-400">Hech narsa topilmadi.</p>
+    <p x-show="error" x-text="error" class="px-3 py-1 text-xs text-red-600"></p>
+  </div>
+</div>
