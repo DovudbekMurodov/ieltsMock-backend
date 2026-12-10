@@ -27,8 +27,9 @@
         <tr class="hover:bg-gray-50">
           <td class="px-4 py-3">
             <a href="{% url 'dashboard:user-detail' student.pk %}" class="font-semibold text-gray-900 hover:text-coral-600">
-              {{ student.email }}
+              {{ student.email|default:student }}
             </a>
+            {% if student.telegram %}<span class="text-gray-400"> · Telegram{% if student.telegram.username %} @{{ student.telegram.username }}{% endif %}</span>{% endif %}
             {% if student.first_name %}<span class="text-gray-400"> · {{ student.first_name }} {{ student.last_name }}</span>{% endif %}
             {% if student.is_staff %}<span class="badge bg-coral-50 text-coral-600 border border-coral-200 ml-1">staff</span>{% endif %}
           </td>

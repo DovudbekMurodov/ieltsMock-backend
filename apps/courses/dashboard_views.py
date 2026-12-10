@@ -399,7 +399,7 @@ def course_export(request):
     for row in rows:
         line = [
             spreadsheet_safe(row["name"]),
-            spreadsheet_safe(row["user"].email),
+            spreadsheet_safe(row["user"].email or ""),
             code,
             row["completed"],
             *row["totals"],
