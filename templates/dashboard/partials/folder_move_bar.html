@@ -1,6 +1,6 @@
 {# Bulk move. Checkboxes on the cards join this form through form="move-form". #}
 <form id="move-form" method="post" action="{% url 'dashboard:hx-folder-items-move' skill %}"
-      class="sticky top-3 z-20 mb-4 card px-4 py-3 flex flex-wrap items-center gap-3 border-coral-200 bg-white/95 backdrop-blur"
+      class="fixed bottom-4 inset-x-4 md:left-72 z-30 mx-auto max-w-3xl card px-4 py-3 flex flex-wrap items-center gap-3 border-coral-200 bg-white/95 backdrop-blur shadow-lg"
       x-show="picked.length" x-cloak>
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">

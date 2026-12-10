@@ -8,7 +8,7 @@
              x-model="picked">
     </label>
   {% endif %}
-  <div class="{% if selectable %}pl-7{% endif %}">
+  <div class="{% if selectable %} pl-7 {% endif %}">
   {% if skill == "writing" %}
     <a href="{% url 'dashboard:writing-edit' item.slug %}" class="block">
       <div class="flex items-start justify-between gap-2 mb-2">

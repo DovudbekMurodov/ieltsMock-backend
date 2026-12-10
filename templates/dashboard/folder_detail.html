@@ -39,7 +39,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="grid gap-6 {% if folder %}xl:grid-cols-[minmax(0,1fr)_22rem]{% endif %}">
+<div class="grid gap-6 {% if folder %} xl:grid-cols-[minmax(0,1fr)_22rem] {% endif %}">
   <section x-data="{ picked: [] }" aria-label="Elementlar">
     {% include "dashboard/partials/folder_move_bar.html" %}
     {% if items %}
@@ -49,7 +49,7 @@
                 @click="picked = picked.length ? [] : [{% for item in items %}'{{ item.pk }}'{% if not forloop.last %},{% endif %}{% endfor %}]"
                 x-text="picked.length ? 'Tanlovni bekor qilish' : 'Hammasini tanlash'">Hammasini tanlash</button>
       </div>
-      <div class="grid sm:grid-cols-2 {% if not folder %}xl:grid-cols-3{% endif %} gap-4">
+      <div class="grid sm:grid-cols-2 {% if not folder %} xl:grid-cols-3 {% endif %} gap-4">
         {% for item in items %}{% include "dashboard/partials/folder_item_card.html" with selectable=True %}{% endfor %}
       </div>
     {% else %}
@@ -64,8 +64,8 @@
       <p class="text-xs text-gray-500 mb-4">Ommaviy papkani hamma (mehmonlar ham) ko'radi. Yopiq papkani faqat quyidagi foydalanuvchilar va xodimlar ko'radi.</p>
       <form method="post" action="{% url 'dashboard:hx-folder-visibility' folder.pk %}" class="grid grid-cols-2 gap-1 rounded-full border border-gray-200 p-1 bg-gray-50">
         {% csrf_token %}
-        <button name="visibility" value="public" class="rounded-full px-3 py-1.5 text-sm font-semibold inline-flex items-center justify-center gap-1.5 {% if folder.visibility == 'public' %}bg-white shadow text-sky-700{% else %}text-gray-500 hover:text-gray-800{% endif %}" {% if folder.visibility == 'public' %}aria-pressed="true"{% endif %}>{% icon "globe" size=14 %} Ommaviy</button>
-        <button name="visibility" value="private" class="rounded-full px-3 py-1.5 text-sm font-semibold inline-flex items-center justify-center gap-1.5 {% if folder.visibility == 'private' %}bg-gray-900 shadow text-white{% else %}text-gray-500 hover:text-gray-800{% endif %}" {% if folder.visibility == 'private' %}aria-pressed="true"{% endif %}>{% icon "lock" size=14 %} Yopiq</button>
+        <button name="visibility" value="public" class="rounded-full px-3 py-1.5 text-sm font-semibold inline-flex items-center justify-center gap-1.5 {% if folder.visibility == 'public' %} bg-white shadow text-sky-700 {% else %} text-gray-500 hover:text-gray-800 {% endif %}" {% if folder.visibility == 'public' %}aria-pressed="true"{% endif %}>{% icon "globe" size=14 %} Ommaviy</button>
+        <button name="visibility" value="private" class="rounded-full px-3 py-1.5 text-sm font-semibold inline-flex items-center justify-center gap-1.5 {% if folder.visibility == 'private' %} bg-gray-900 shadow text-white {% else %} text-gray-500 hover:text-gray-800 {% endif %}" {% if folder.visibility == 'private' %}aria-pressed="true"{% endif %}>{% icon "lock" size=14 %} Yopiq</button>
       </form>
     </div>
 
