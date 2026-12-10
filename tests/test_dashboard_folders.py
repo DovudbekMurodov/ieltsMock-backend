@@ -255,6 +255,8 @@ def test_staff_without_the_content_section_cannot_manage_folders(client, reading
     client.force_login(content_admin(email="grader@example.com", sections=("grading",)))
     assert client.get(reverse("dashboard:test-list")).status_code == 403
     assert client.get(reverse("dashboard:test-folder", args=[first.pk])).status_code == 403
-    client.post(reverse("dashboard:hx-folder-visibility", args=[first.pk]), {"visibility": "private"})
+    client.post(
+        reverse("dashboard:hx-folder-visibility", args=[first.pk]), {"visibility": "private"}
+    )
     first.refresh_from_db()
     assert first.visibility == "public"
