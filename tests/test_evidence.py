@@ -218,15 +218,10 @@ def test_backfill_never_overwrites_staff_evidence():
 
 
 @pytest.mark.django_db
-def test_staff_editing_the_quote_marks_it_as_staff(client):
-    from django.contrib.auth import get_user_model
+def test_staff_editing_the_quote_marks_it_as_staff(client, staff_user):
     from django.urls import reverse
 
-    client.force_login(
-        get_user_model().objects.create_user(
-            email="ed@example.com", password="pw-test-1234", is_staff=True
-        )
-    )
+    client.force_login(staff_user)
     question = Question.objects.get(test=coffee_test(), number=1)
     url = reverse("dashboard:hx-question", args=[question.pk])
 
