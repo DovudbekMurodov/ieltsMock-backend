@@ -1,0 +1,48 @@
+{% extends "dashboard/base.html" %}
+{% load icons %}
+{% block title %}Add staff member{% endblock %}
+{% block eyebrow %}<a href="{% url 'dashboard:staff-list' %}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}Staff</a>{% endblock %}
+{% block heading %}Add staff member{% endblock %}
+{% block subheading %}<p class="text-gray-500">They sign in at this dashboard with the email and password you set here.</p>{% endblock %}
+
+{% block content %}
+<form method="post" class="card max-w-2xl space-y-5 p-6" x-data="{ role: '{{ form.role.value|default:'admin' }}' }" autocomplete="off">
+  {% csrf_token %}
+  {% for e in form.non_field_errors %}<p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ e }}</p>{% endfor %}
+  {% include "dashboard/staff/_field.html" with field=form.email %}
+  <div class="grid gap-4 sm:grid-cols-2">
+    {% include "dashboard/staff/_field.html" with field=form.first_name %}
+    {% include "dashboard/staff/_field.html" with field=form.last_name %}
+  </div>
+  <div>
+    <label class="label" for="{{ form.role.id_for_label }}">Role</label>
+    <select name="role" id="{{ form.role.id_for_label }}" class="input" x-model="role">
+      {% for value, label in form.role.field.choices %}<option value="{{ value }}" {% if form.role.value == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% for e in form.role.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+  </div>
+  <fieldset x-show="role === 'admin'" class="rounded-xl border border-gray-200 p-4">
+    <legend class="label px-1">Sections</legend>
+    <div class="grid gap-2 sm:grid-cols-2">
+      {% for value, label in form.sections.field.choices %}
+        <label class="flex items-center gap-2 text-sm text-gray-700">
+          <input type="checkbox" name="sections" value="{{ value }}" class="h-4 w-4 rounded border-gray-300 text-coral-600 focus:ring-coral-400"
+                 {% if value in form.sections.value %}checked{% endif %}>
+          {{ label }}
+        </label>
+      {% endfor %}
+    </div>
+    {% for e in form.sections.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+  </fieldset>
+  <p x-show="role === 'super'" x-cloak class="text-xs text-gray-500">Super admins open every section and manage all staff.</p>
+  <div class="grid gap-4 sm:grid-cols-2">
+    {% include "dashboard/staff/_field.html" with field=form.password1 show_help=True %}
+    {% include "dashboard/staff/_field.html" with field=form.password2 %}
+  </div>
+  <p class="text-xs text-gray-400">The password is not shown again. Send it to them privately; they can change it under My account.</p>
+  <div class="flex gap-2 pt-1">
+    <button type="submit" class="btn-primary btn-md">Add</button>
+    <a href="{% url 'dashboard:staff-list' %}" class="btn-secondary btn-md">Cancel</a>
+  </div>
+</form>
+{% endblock %}

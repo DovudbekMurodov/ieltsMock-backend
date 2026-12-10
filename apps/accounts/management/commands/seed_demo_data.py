@@ -11,6 +11,8 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from apps.accounts.models import StaffAccess
+
 User = get_user_model()
 
 FIRST_NAMES = [
@@ -39,14 +41,23 @@ class Command(BaseCommand):
         rng = random.Random(options["seed"])  # noqa: S311
 
         staff_created = 0
-        for email, first, last in [
-            ("editor@preppath.test", "Content", "Editor"),
-            ("analyst@preppath.test", "Data", "Analyst"),
+        # One of each role: the editor is a super admin, the analyst an admin
+        # who only sees students and analytics.
+        for email, first, last, is_super, sections in [
+            ("editor@preppath.test", "Content", "Editor", True, []),
+            ("analyst@preppath.test", "Data", "Analyst", False, ["students", "analytics"]),
         ]:
-            _, created = User.objects.get_or_create(
+            user, created = User.objects.get_or_create(
                 email=email,
-                defaults={"first_name": first, "last_name": last, "is_staff": True},
+                defaults={
+                    "first_name": first,
+                    "last_name": last,
+                    "is_staff": True,
+                    "is_superuser": is_super,
+                },
             )
+            if not is_super:
+                StaffAccess.objects.get_or_create(user=user, defaults={"sections": sections})
             staff_created += created
 
         students_created = 0

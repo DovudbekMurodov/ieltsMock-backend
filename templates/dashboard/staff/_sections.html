@@ -1,0 +1,16 @@
+{# sections: list of {code,label,checked,locked}. Locked = the editor doesn't hold it. #}
+<fieldset x-show="role === 'admin'" class="rounded-xl border border-gray-200 p-4">
+  <legend class="label px-1">Sections</legend>
+  <div class="grid gap-2 sm:grid-cols-2">
+    {% for s in sections %}
+      <label class="flex items-center gap-2 text-sm {% if s.locked %}text-gray-400{% else %}text-gray-700{% endif %}">
+        <input type="checkbox" name="sections" value="{{ s.code }}" class="h-4 w-4 rounded border-gray-300 text-coral-600 focus:ring-coral-400"
+               {% if s.checked %}checked{% endif %} {% if s.locked %}disabled{% endif %}>
+        {{ s.label }}
+        {% if s.locked %}<span class="text-[11px]" title="You can only give or take sections you have yourself.">· not yours to change</span>{% endif %}
+      </label>
+    {% endfor %}
+  </div>
+  {% for e in errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+</fieldset>
+<p x-show="role === 'super'" class="text-xs text-gray-500">Super admins open every section and manage all staff.</p>

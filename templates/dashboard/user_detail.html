@@ -14,8 +14,14 @@
   </p>
 {% endblock %}
 
+{% block actions %}
+  {% if can_staff %}
+    <a href="{% url 'dashboard:staff-detail' student.pk %}" class="btn-secondary btn-md inline-flex items-center gap-1.5">{% icon "shield" size=16 %}Dashboard access</a>
+  {% endif %}
+{% endblock %}
+
 {% block content %}
-{% include "dashboard/course/access_card.html" %}
+{% if can_course %}{% include "dashboard/course/access_card.html" %}{% endif %}
 {% if trend %}
   <div class="card p-6 mb-4">
     <p class="label">Score trend · most recent {{ trend|length }} attempts</p>

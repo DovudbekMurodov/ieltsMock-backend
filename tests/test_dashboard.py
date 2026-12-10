@@ -25,7 +25,7 @@ PAGES = [
 @pytest.fixture
 def staff(db):
     return User.objects.create_user(
-        email="editor@example.com", password="pw-test-1234", is_staff=True
+        email="editor@example.com", password="pw-test-1234", is_staff=True, is_superuser=True
     )
 
 
@@ -342,7 +342,9 @@ def test_reordering_questions_renumbers_them(staff_client, draft):
     )
 
     assert list(group.questions.order_by("order").values_list("id", flat=True)) == [
-        ids[2], ids[0], ids[1],
+        ids[2],
+        ids[0],
+        ids[1],
     ]
     assert Question.objects.get(pk=ids[2]).number == 1
 
@@ -465,7 +467,7 @@ FOLDED_PAGES = {
     "dashboard:speaking-sessions": "Grading",
     "dashboard:band-scale-list": "Grading",
     "dashboard:question-analysis": "Analytics",
-    "dashboard:attempt-list": "Students",
+    "dashboard:attempt-list": "Users",
     "dashboard:course-import": "EnglishUp course",
 }
 

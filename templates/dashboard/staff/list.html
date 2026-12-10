@@ -1,0 +1,56 @@
+{% extends "dashboard/base.html" %}
+{% load icons %}
+{% block title %}Staff{% endblock %}
+{% block heading %}Staff{% endblock %}
+{% block subheading %}<p class="text-gray-500">Who can sign in to this dashboard, and what they can open.</p>{% endblock %}
+{% block actions %}
+  <a href="{% url 'dashboard:staff-create' %}" class="btn-primary btn-md inline-flex items-center gap-1.5">{% icon "user-plus" size=16 %}Add staff member</a>
+{% endblock %}
+
+{% block content %}
+<div class="card overflow-x-auto">
+  <table class="w-full text-sm">
+    <thead class="bg-gray-50 text-left">
+      <tr class="text-xs font-semibold uppercase text-gray-400">
+        <th class="px-4 py-3">Person</th>
+        <th class="px-4 py-3">Role</th>
+        <th class="px-4 py-3">Sections</th>
+        <th class="px-4 py-3">Last sign-in</th>
+        <th class="px-4 py-3">Status</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-100">
+      {% for row in rows %}
+        <tr class="hover:bg-gray-50 {% if not row.user.is_active %}opacity-60{% endif %}">
+          <td class="px-4 py-3">
+            {% if row.manageable %}
+              <a href="{% url 'dashboard:staff-detail' row.user.pk %}" class="font-semibold text-gray-900 hover:text-coral-600">{{ row.user.email }}</a>
+            {% else %}
+              <span class="font-semibold text-gray-900">{{ row.user.email }}</span>
+            {% endif %}
+            {% if row.user.pk == request.user.pk %}<span class="text-xs text-gray-400"> (you)</span>{% endif %}
+            {% if row.user.first_name or row.user.last_name %}<div class="text-xs text-gray-400">{{ row.user.first_name }} {{ row.user.last_name }}</div>{% endif %}
+          </td>
+          <td class="px-4 py-3">
+            {% if row.role == Role.SUPER %}
+              <span class="badge inline-flex items-center gap-1 whitespace-nowrap bg-coral-50 text-coral-700 border border-coral-200">{% icon "shield" size=12 %}Super admin</span>
+            {% else %}
+              <span class="badge whitespace-nowrap bg-gray-50 text-gray-600 border border-gray-200">Admin</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3 text-gray-600">
+            {% if row.role == Role.SUPER %}<span class="text-gray-400">All</span>
+            {% else %}{{ row.sections|join:", "|default:"—" }}{% endif %}
+          </td>
+          <td class="px-4 py-3 text-gray-400">{{ row.user.last_login|date:"j M Y, H:i"|default:"never" }}</td>
+          <td class="px-4 py-3">
+            {% if row.user.is_active %}<span class="text-green-700">Active</span>{% else %}<span class="text-gray-400">Deactivated</span>{% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="px-4 py-12 text-center text-gray-400">No staff yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

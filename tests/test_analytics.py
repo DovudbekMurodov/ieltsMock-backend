@@ -30,7 +30,12 @@ def auth(client, email="student@example.com", password="pw-test-1234"):
 @pytest.fixture
 def staff_client(client, db):
     client.force_login(
-        User.objects.create_user(email="an@example.com", password="pw-test-1234", is_staff=True)
+        User.objects.create_user(
+            email="an@example.com",
+            password="pw-test-1234",
+            is_staff=True,
+            is_superuser=True,
+        )
     )
     return client
 

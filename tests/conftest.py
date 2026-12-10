@@ -26,7 +26,7 @@ def user(db):
 @pytest.fixture
 def staff_user(db):
     return get_user_model().objects.create_user(
-        email="staff@example.com", password="pw-test-1234", is_staff=True
+        email="staff@example.com", password="pw-test-1234", is_staff=True, is_superuser=True
     )
 
 

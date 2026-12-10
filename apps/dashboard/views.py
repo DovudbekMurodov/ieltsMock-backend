@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.accounts.models import DashboardSection
 from apps.attempts.models import AttemptStatus, TestAttempt
 from apps.common.models import PublishStatus
 from apps.content.enums import Skill
@@ -21,6 +22,7 @@ from apps.writing.models import WritingTask
 
 from .access import staff_required
 from .nav import page_context
+from .permissions import can_manage, sections_of
 
 # --- authentication ------------------------------------------------------------
 
@@ -207,6 +209,8 @@ def user_list(request):
             ),
             avg_band=Avg("attempts__band"),
         )
+        # Staff have their own tab (Users -> Staff).
+        .filter(is_staff=False)
         .order_by("-date_joined")
     )
     if query:
@@ -240,6 +244,8 @@ def user_detail(request, pk):
             student=student,
             attempts=attempts[:50],
             trend=trend,
+            can_course=DashboardSection.COURSE in sections_of(request.user),
+            can_staff=can_manage(request.user, student),
             **course_access_context(student),
         ),
     )

@@ -1,0 +1,26 @@
+{% extends "dashboard/base.html" %}
+{% block title %}My account{% endblock %}
+{% block heading %}My account{% endblock %}
+{% block subheading %}<p class="text-gray-500">{{ request.user.email }} · {{ role }}{% if sections %} · {{ sections|join:", " }}{% endif %}</p>{% endblock %}
+
+{% block content %}
+<div class="grid max-w-4xl gap-4 md:grid-cols-2">
+  <form method="post" class="card space-y-4 p-6">
+    {% csrf_token %}
+    <input type="hidden" name="form" value="profile">
+    <p class="label">Name</p>
+    {% include "dashboard/staff/_field.html" with field=profile.first_name %}
+    {% include "dashboard/staff/_field.html" with field=profile.last_name %}
+    <button type="submit" class="btn-secondary btn-md">Save</button>
+  </form>
+  <form method="post" class="card space-y-4 p-6" autocomplete="off">
+    {% csrf_token %}
+    <input type="hidden" name="form" value="password">
+    <p class="label">Change password</p>
+    {% include "dashboard/staff/_field.html" with field=password.old_password %}
+    {% include "dashboard/staff/_field.html" with field=password.new_password1 show_help=True %}
+    {% include "dashboard/staff/_field.html" with field=password.new_password2 %}
+    <button type="submit" class="btn-primary btn-md">Change password</button>
+  </form>
+</div>
+{% endblock %}

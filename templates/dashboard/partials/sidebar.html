@@ -51,7 +51,7 @@
       <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-coral-50 text-xs font-bold uppercase text-coral-600" aria-hidden="true">
         {{ request.user.email|slice:":1" }}
       </span>
-      <p class="min-w-0 flex-1 truncate text-sm font-semibold text-gray-700" title="{{ request.user.email }}">{{ request.user.email }}</p>
+      <a href="{% url 'dashboard:account' %}" class="min-w-0 flex-1 truncate text-sm font-semibold text-gray-700 hover:text-coral-600 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-400" title="My account · {{ request.user.email }}">{{ request.user.email }}</a>
       <form method="post" action="{% url 'dashboard:logout' %}">
         {% csrf_token %}
         <button type="submit" class="icon-btn icon-btn--danger" aria-label="Sign out" title="Sign out">

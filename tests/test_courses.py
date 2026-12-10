@@ -98,7 +98,7 @@ def api(student):
 @pytest.fixture
 def staff_client(client):
     staff = User.objects.create_user(
-        email="teacher@example.com", password="pw-test-1234", is_staff=True
+        email="teacher@example.com", password="pw-test-1234", is_staff=True, is_superuser=True
     )
     client.force_login(staff)
     return client
