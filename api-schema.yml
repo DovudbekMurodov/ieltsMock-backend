@@ -1818,7 +1818,18 @@ components:
           format: date-time
         secondsRemaining:
           type: integer
+        closesAt:
+          type: string
+          format: date-time
+          readOnly: true
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedAnswer'
+          readOnly: true
       required:
+      - answers
+      - closesAt
       - expiresAt
       - id
       - secondsRemaining
@@ -2194,6 +2205,20 @@ components:
           type: integer
       required:
       - revoked
+    SavedAnswer:
+      type: object
+      properties:
+        questionId:
+          type: integer
+        value:
+          type: string
+        optionId:
+          type: integer
+          nullable: true
+      required:
+      - optionId
+      - questionId
+      - value
     StageEnum:
       enum:
       - reading
