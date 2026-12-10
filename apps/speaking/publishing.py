@@ -4,7 +4,9 @@ from .models import SpeakingItemKind
 
 
 def build_topic_payload(topic) -> dict:
-    items = list(topic.items.order_by("part", "kind", "order"))
+    # .all() + a Python sort, not .order_by(): order_by() is a fresh query and
+    # would bypass prefetch_related, costing one query per topic in the list.
+    items = sorted(topic.items.all(), key=lambda i: (i.part, i.kind, i.order))
 
     def texts(part, kind):
         return [i.text for i in items if i.part == part and i.kind == kind]
