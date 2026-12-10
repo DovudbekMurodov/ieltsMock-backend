@@ -1,0 +1,95 @@
+{% extends "dashboard/base.html" %}
+{% load icons %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block heading %}{{ page_title }}{% endblock %}
+{% block subheading %}<p class="text-gray-500">{{ folders|length }} papka · {{ item_total }} {{ meta.nouns }}. Faqat published va ommaviy (yoki ruxsat berilgan) papkalar ilovada ko'rinadi.</p>{% endblock %}
+{% block actions %}
+  <div class="flex flex-wrap gap-2" x-data="{ open: false }">
+    {% if skill == "reading" or skill == "listening" %}
+      <a href="{% url 'dashboard:test-import' %}" class="btn-secondary btn-md">Import JSON</a>
+      <a href="{% url 'dashboard:test-create' %}?skill={{ skill }}" class="btn-secondary btn-md">New test</a>
+    {% elif skill == "writing" %}
+      <a href="{% url 'dashboard:writing-create' %}" class="btn-secondary btn-md">New task</a>
+    {% else %}
+      <a href="{% url 'dashboard:speaking-create' %}" class="btn-secondary btn-md">New topic</a>
+    {% endif %}
+    <button type="button" class="btn-primary btn-md" @click="open = !open; $nextTick(() => $refs.title && $refs.title.focus())">{% icon "plus" size=16 %} Yangi papka</button>
+    <form x-show="open" x-cloak method="post" action="{% url 'dashboard:hx-folder-create' skill %}"
+          class="w-full card p-3 flex gap-2" @keydown.escape="open = false">
+      {% csrf_token %}
+      <input x-ref="title" name="title" class="input" placeholder="Papka nomi, masalan “Cambridge 18”" required maxlength="200">
+      <button class="btn-primary btn-sm">Yaratish</button>
+    </form>
+  </div>
+{% endblock %}
+
+{% block content %}
+<form method="get" class="mb-6 flex gap-2 max-w-xl" role="search">
+  <div class="relative flex-1">
+    <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">{% icon "search" size=16 %}</span>
+    <input type="search" name="q" value="{{ query }}" class="input !pl-9" placeholder="Barcha {{ meta.nouns }} bo'yicha qidirish…" aria-label="Qidirish">
+  </div>
+  <button class="btn-secondary btn-md">Qidirish</button>
+  {% if query %}<a href="{{ request.path }}" class="btn-secondary btn-md">Tozalash</a>{% endif %}
+</form>
+
+{% if query %}
+  <div x-data="{ picked: [] }">
+    <p class="mb-4 text-sm text-gray-500">“{{ query }}” bo'yicha {{ results|length }} ta natija{% if results|length == search_limit %} (birinchi {{ search_limit }} tasi){% endif %}.</p>
+    {% include "dashboard/partials/folder_move_bar.html" %}
+    {% if results %}
+      <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        {% for item in results %}{% include "dashboard/partials/folder_item_card.html" with selectable=True show_folder=True %}{% endfor %}
+      </div>
+    {% else %}
+      <div class="card p-12 text-center text-gray-500">Hech narsa topilmadi.</div>
+    {% endif %}
+  </div>
+{% else %}
+  <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+    {% for folder in folders %}
+      <div class="card card-hover p-5 flex flex-col">
+        <a href="{% url meta.folder folder.pk %}" class="block flex-1">
+          <div class="flex items-start justify-between gap-3 mb-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl {% if folder.visibility == 'private' %}bg-gray-900 text-white{% else %}bg-coral-50 text-coral-500{% endif %}">{% icon "folder" size=18 %}</span>
+              <p class="font-bold text-gray-900 leading-snug truncate">{{ folder.title }}</p>
+            </div>
+            {% include "dashboard/partials/folder_visibility_badge.html" %}
+          </div>
+          {% if folder.description %}<p class="text-sm text-gray-500 mb-3 line-clamp-2">{{ folder.description }}</p>{% endif %}
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400 font-medium">
+            <span>{{ folder.item_total }} {% if folder.item_total == 1 %}{{ meta.noun }}{% else %}{{ meta.nouns }}{% endif %}</span>
+            {% if folder.visibility == "private" or folder.member_total %}
+              <span class="inline-flex items-center gap-1">{% icon "users" size=13 %} {{ folder.member_total }} ta foydalanuvchi</span>
+            {% endif %}
+          </div>
+        </a>
+        <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
+          <div class="flex gap-1">
+            <form method="post" action="{% url 'dashboard:hx-folder-reorder' folder.pk 'up' %}">{% csrf_token %}
+              <button class="btn-secondary !p-1.5" title="Yuqoriga" {% if forloop.first %}disabled{% endif %}>{% icon "arrow-up" size=14 label="Yuqoriga" %}</button>
+            </form>
+            <form method="post" action="{% url 'dashboard:hx-folder-reorder' folder.pk 'down' %}">{% csrf_token %}
+              <button class="btn-secondary !p-1.5" title="Pastga" {% if forloop.last %}disabled{% endif %}>{% icon "arrow-down" size=14 label="Pastga" %}</button>
+            </form>
+          </div>
+          <a href="{% url meta.folder folder.pk %}" class="inline-flex items-center gap-1 text-xs font-semibold text-coral-600 hover:text-coral-700">Ochish {% icon "arrow-right" size=14 %}</a>
+        </div>
+      </div>
+    {% endfor %}
+    {% if loose_total %}
+      <a href="{% url meta.folder 'none' %}" class="card card-hover p-5 border-dashed block">
+        <div class="flex items-center gap-2.5 mb-3">
+          <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gray-100 text-gray-400">{% icon "folder" size=18 %}</span>
+          <p class="font-bold text-gray-700">Papkasiz</p>
+        </div>
+        <p class="text-xs text-gray-400 font-medium">{{ loose_total }} {{ meta.nouns }} · hamma ko'radi</p>
+      </a>
+    {% endif %}
+  </div>
+  {% if not folders and not loose_total %}
+    <div class="card p-12 text-center text-gray-500">Hali hech narsa yo'q. Yangi papka yarating.</div>
+  {% endif %}
+{% endif %}
+{% endblock %}

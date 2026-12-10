@@ -1,0 +1,115 @@
+{% extends "dashboard/base.html" %}
+{% load icons %}
+{% block title %}{% if folder %}{{ folder.title }}{% else %}Papkasiz{% endif %} · {{ meta.label }}{% endblock %}
+{% block eyebrow %}
+  <a href="{% url meta.list %}" class="inline-flex items-center gap-1 text-xs font-semibold text-gray-400 hover:text-coral-600 mb-1">{% icon "arrow-left" size=13 %} {{ meta.title }}</a>
+{% endblock %}
+{% block heading %}
+  <span class="inline-flex items-center gap-3 flex-wrap">{% if folder %}{{ folder.title }} {% include "dashboard/partials/folder_visibility_badge.html" %}{% else %}Papkasiz{% endif %}</span>
+{% endblock %}
+{% block subheading %}<p class="text-gray-500">{{ items|length }} {{ meta.nouns }}{% if not folder %} · papkaga kirmagan, hamma ko'radi{% endif %}</p>{% endblock %}
+{% block actions %}
+  {% if folder %}
+  <div class="flex flex-wrap gap-2" x-data="{ rename: false, remove: false }">
+    <button type="button" class="btn-secondary btn-md" @click="rename = !rename; remove = false">Nomini o'zgartirish</button>
+    <button type="button" class="btn-danger btn-md" @click="remove = !remove; rename = false">{% icon "trash-2" size=15 %} O'chirish</button>
+    <form x-show="rename" x-cloak method="post" action="{% url 'dashboard:hx-folder-rename' folder.pk %}" class="w-full card p-3 grid gap-2">
+      {% csrf_token %}
+      <input name="title" value="{{ folder.title }}" class="input" required maxlength="200" aria-label="Papka nomi">
+      <input name="description" value="{{ folder.description }}" class="input" maxlength="255" placeholder="Qisqa tavsif (ixtiyoriy)" aria-label="Tavsif">
+      <div><button class="btn-primary btn-sm">Saqlash</button></div>
+    </form>
+    <form x-show="remove" x-cloak method="post" action="{% url 'dashboard:hx-folder-delete' folder.pk %}" class="w-full card p-3 grid gap-2 border-red-200">
+      {% csrf_token %}
+      {% if items %}
+        <p class="text-sm text-gray-600">Papkada {{ items|length }} ta element bor. O'chirishdan oldin ularni qayerga ko'chiramiz?</p>
+        <select name="move_to" class="input" required>
+          <option value="">Papkani tanlang…</option>
+          {% for target in move_targets %}<option value="{{ target.pk }}">{{ target.title }}</option>{% endfor %}
+          <option value="none">Papkasiz</option>
+        </select>
+        <div><button class="btn-danger btn-sm">Ko'chirib, papkani o'chirish</button></div>
+      {% else %}
+        <p class="text-sm text-gray-600">Papka bo'sh. O'chirilsinmi?</p>
+        <div><button class="btn-danger btn-sm">Ha, o'chirish</button></div>
+      {% endif %}
+    </form>
+  </div>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="grid gap-6 {% if folder %}xl:grid-cols-[minmax(0,1fr)_22rem]{% endif %}">
+  <section x-data="{ picked: [] }" aria-label="Elementlar">
+    {% include "dashboard/partials/folder_move_bar.html" %}
+    {% if items %}
+      <div class="flex items-center justify-between mb-3 text-xs text-gray-400">
+        <span>Ko'chirish uchun kartadagi belgini bosing.</span>
+        <button type="button" class="font-semibold text-coral-600 hover:text-coral-700"
+                @click="picked = picked.length ? [] : [{% for item in items %}'{{ item.pk }}'{% if not forloop.last %},{% endif %}{% endfor %}]"
+                x-text="picked.length ? 'Tanlovni bekor qilish' : 'Hammasini tanlash'">Hammasini tanlash</button>
+      </div>
+      <div class="grid sm:grid-cols-2 {% if not folder %}xl:grid-cols-3{% endif %} gap-4">
+        {% for item in items %}{% include "dashboard/partials/folder_item_card.html" with selectable=True %}{% endfor %}
+      </div>
+    {% else %}
+      <div class="card p-12 text-center text-gray-500">Papka bo'sh. Boshqa papkadan elementlarni shu yerga ko'chiring.</div>
+    {% endif %}
+  </section>
+
+  {% if folder %}
+  <aside class="space-y-4" aria-label="Kirish huquqi">
+    <div class="card p-5">
+      <h2 class="font-display font-bold text-gray-900 mb-1">Kim ko'radi</h2>
+      <p class="text-xs text-gray-500 mb-4">Ommaviy papkani hamma (mehmonlar ham) ko'radi. Yopiq papkani faqat quyidagi foydalanuvchilar va xodimlar ko'radi.</p>
+      <form method="post" action="{% url 'dashboard:hx-folder-visibility' folder.pk %}" class="grid grid-cols-2 gap-1 rounded-full border border-gray-200 p-1 bg-gray-50">
+        {% csrf_token %}
+        <button name="visibility" value="public" class="rounded-full px-3 py-1.5 text-sm font-semibold inline-flex items-center justify-center gap-1.5 {% if folder.visibility == 'public' %}bg-white shadow text-sky-700{% else %}text-gray-500 hover:text-gray-800{% endif %}" {% if folder.visibility == 'public' %}aria-pressed="true"{% endif %}>{% icon "globe" size=14 %} Ommaviy</button>
+        <button name="visibility" value="private" class="rounded-full px-3 py-1.5 text-sm font-semibold inline-flex items-center justify-center gap-1.5 {% if folder.visibility == 'private' %}bg-gray-900 shadow text-white{% else %}text-gray-500 hover:text-gray-800{% endif %}" {% if folder.visibility == 'private' %}aria-pressed="true"{% endif %}>{% icon "lock" size=14 %} Yopiq</button>
+      </form>
+    </div>
+
+    <div class="card p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display font-bold text-gray-900">Ruxsat berilganlar</h2>
+        <span class="text-xs font-semibold text-gray-400">{{ grants|length }} ta</span>
+      </div>
+      {% if folder.visibility == "public" and grants %}
+        <p class="mb-3 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">Papka ommaviy, shuning uchun bu ro'yxat hozir hech narsani cheklamaydi.</p>
+      {% endif %}
+      <label class="label" for="user-q">Foydalanuvchi qo'shish</label>
+      <input id="user-q" type="search" name="q" class="input" placeholder="Email yoki ism…" autocomplete="off"
+             hx-get="{% url 'dashboard:hx-folder-user-search' folder.pk %}" hx-trigger="input changed delay:250ms, search"
+             hx-target="#user-results">
+      <div id="user-results" class="mt-2"></div>
+
+      <ul class="mt-4 divide-y divide-gray-100">
+        {% for grant in grants %}
+          <li class="flex items-center justify-between gap-2 py-2">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-gray-800 truncate">{{ grant.user.get_full_name|default:grant.user.email }}</p>
+              {% if grant.user.get_full_name %}<p class="text-xs text-gray-400 truncate">{{ grant.user.email }}</p>{% endif %}
+            </div>
+            <form method="post" action="{% url 'dashboard:hx-folder-access-remove' folder.pk grant.user_id %}">{% csrf_token %}
+              <button class="btn-secondary !p-1.5 hover:!text-red-600" title="Olib tashlash">{% icon "x" size=14 label="Olib tashlash" %}</button>
+            </form>
+          </li>
+        {% empty %}
+          <li class="py-3 text-sm text-gray-400">Hali hech kim yo'q.</li>
+        {% endfor %}
+      </ul>
+
+      <details class="mt-4 group">
+        <summary class="cursor-pointer text-xs font-semibold text-coral-600 hover:text-coral-700">Emaillar ro'yxatini qo'shish</summary>
+        <form method="post" action="{% url 'dashboard:hx-folder-access-add' folder.pk %}" class="mt-2 grid gap-2">
+          {% csrf_token %}
+          <textarea name="emails" rows="4" class="input font-mono text-xs" placeholder="ali@example.com&#10;vali@example.com" aria-label="Emaillar"></textarea>
+          <p class="text-xs text-gray-400">Har qatorga bitta email, yoki vergul bilan. Topilmaganlari ko'rsatiladi.</p>
+          <div><button class="btn-primary btn-sm">Qo'shish</button></div>
+        </form>
+      </details>
+    </div>
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

@@ -20,6 +20,8 @@ from apps.vocabulary.models import VocabularySection, VocabularyWord
 from apps.writing.models import WritingTask
 
 from .access import staff_required
+from .folder_permission import folder_manager_required
+from .folder_views import folder_grid
 from .nav import page_context
 
 # --- authentication ------------------------------------------------------------
@@ -65,15 +67,11 @@ def overview(request):
     by_day = []
     for offset in range(13, -1, -1):
         day = (now - timedelta(days=offset)).date()
-        by_day.append(
-            (day.strftime("%d/%m"), recent.filter(submitted_at__date=day).count())
-        )
+        by_day.append((day.strftime("%d/%m"), recent.filter(submitted_at__date=day).count()))
 
     band_buckets = []
     for low in range(4, 10):
-        band_buckets.append(
-            (f"{low}", submitted.filter(band__gte=low, band__lt=low + 1).count())
-        )
+        band_buckets.append((f"{low}", submitted.filter(band__gte=low, band__lt=low + 1).count()))
 
     per_skill = [
         (
@@ -128,52 +126,28 @@ def overview(request):
 # --- content lists -------------------------------------------------------------
 
 
-def _test_list(request, skill, title):
-    tests = (
-        Test.objects.filter(skill=skill)
-        # Annotation names must not collide with the related_name they count.
-        .annotate(question_total=Count("questions", distinct=True))
-        .order_by("title")
-    )
-    return render(
-        request,
-        "dashboard/test_list.html",
-        page_context(request, tests=tests, skill=skill, page_title=title),
-    )
-
-
 @staff_required
+@folder_manager_required
 def test_list(request):
-    return _test_list(request, Skill.READING, "Reading tests")
+    return folder_grid(request, "reading")
 
 
 @staff_required
+@folder_manager_required
 def listening_list(request):
-    return _test_list(request, Skill.LISTENING, "Listening tests")
+    return folder_grid(request, "listening")
 
 
 @staff_required
+@folder_manager_required
 def writing_list(request):
-    return render(
-        request,
-        "dashboard/writing_list.html",
-        page_context(
-            request,
-            tasks=WritingTask.objects.prefetch_related("model_answers").order_by("slug"),
-        ),
-    )
+    return folder_grid(request, "writing")
 
 
 @staff_required
+@folder_manager_required
 def speaking_list(request):
-    return render(
-        request,
-        "dashboard/speaking_list.html",
-        page_context(
-            request,
-            topics=SpeakingTopic.objects.annotate(item_total=Count("items")).order_by("order"),
-        ),
-    )
+    return folder_grid(request, "speaking")
 
 
 @staff_required
@@ -183,9 +157,9 @@ def vocabulary_list(request):
         "dashboard/vocabulary_list.html",
         page_context(
             request,
-            sections=VocabularySection.objects.annotate(
-                word_total=Count("words")
-            ).order_by("order"),
+            sections=VocabularySection.objects.annotate(word_total=Count("words")).order_by(
+                "order"
+            ),
         ),
     )
 
@@ -202,9 +176,7 @@ def user_list(request):
         get_user_model()
         # Annotation names must not collide with the related_name they count.
         .objects.annotate(
-            attempt_total=Count(
-                "attempts", filter=~Q(attempts__status=AttemptStatus.IN_PROGRESS)
-            ),
+            attempt_total=Count("attempts", filter=~Q(attempts__status=AttemptStatus.IN_PROGRESS)),
             avg_band=Avg("attempts__band"),
         )
         .order_by("-date_joined")
