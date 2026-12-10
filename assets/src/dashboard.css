@@ -169,8 +169,12 @@
   }
 
   /* Sidebar. One fixed icon column so every label starts at the same x, and
-     one count column on the right. Icon and label share currentColor, so the
+     one badge column on the right. Icon and label share currentColor, so the
      active and hover states colour both at once. */
+  .sidebar {
+    @apply bg-white/90 backdrop-blur-xl;
+  }
+
   .nav-heading {
     @apply px-3 pt-5 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-400;
   }
@@ -180,9 +184,13 @@
   }
 
   .nav-link {
-    @apply font-display flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold
-           text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900
+    @apply font-display relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold
+           text-gray-600 transition-colors hover:bg-gray-100/70 hover:text-gray-900
            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-400;
+  }
+
+  .nav-link + .nav-link {
+    @apply mt-0.5;
   }
 
   .nav-icon {
@@ -193,18 +201,21 @@
     @apply text-gray-700;
   }
 
+  /* Only counts that ask someone to act are shown, so they all read as alerts. */
   .nav-count {
-    @apply ml-auto min-w-[1.75rem] rounded-full bg-gray-100 px-1.5 py-0.5 text-center text-[10px]
-           font-bold tabular-nums text-gray-500;
-  }
-
-  .nav-count--alert {
-    @apply bg-red-100 text-red-700;
+    @apply ml-auto min-w-[1.25rem] rounded-full bg-coral-500 px-1.5 py-0.5 text-center text-[10px]
+           font-bold leading-none tabular-nums text-white;
   }
 
   .nav-link--active,
   .nav-link--active:hover {
-    @apply bg-coral-50 text-coral-600;
+    @apply bg-coral-50 text-coral-700;
+  }
+
+  /* Bar on the left edge: the active row is findable at a glance. */
+  .nav-link--active::before {
+    content: "";
+    @apply absolute -left-3 top-1.5 bottom-1.5 w-1 rounded-r-full bg-coral-500;
   }
 
   .nav-link--active .nav-icon,
@@ -212,13 +223,14 @@
     @apply text-coral-600;
   }
 
-  .nav-link--active .nav-count {
-    @apply bg-coral-100 text-coral-700;
+  .tab {
+    @apply -mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-semibold
+           text-gray-500 transition-colors hover:text-gray-900
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-400 rounded-t-lg;
   }
 
-  /* An alert stays red even on the page it points to. */
-  .nav-link--active .nav-count--alert {
-    @apply bg-red-100 text-red-700;
+  .tab--active {
+    @apply border-coral-500 text-coral-700;
   }
 
   /* Small square icon buttons: delete, move, drag. */

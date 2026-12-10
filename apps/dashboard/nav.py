@@ -1,84 +1,95 @@
 from django.urls import reverse
 
-from apps.content.enums import Skill
-from apps.content.models import AudioAsset, Test
 from apps.courses.models import Enrollment, EnrollmentStatus
-from apps.speaking.models import SpeakingTopic
-from apps.vocabulary.models import VocabularySection
-from apps.writing.models import WritingSubmission, WritingTask
+from apps.writing.models import WritingSubmission
+
+# Pages that no longer have their own sidebar entry, mapped to the entry
+# that owns them (and shows them as a tab). Their URLs are unchanged.
+CHILD_PAGES = {
+    "dashboard:listening-list": ["dashboard:audio-library"],
+    "dashboard:grading-queue": ["dashboard:speaking-sessions", "dashboard:band-scale-list"],
+    "dashboard:analytics": ["dashboard:question-analysis"],
+    "dashboard:user-list": ["dashboard:attempt-list"],
+    "dashboard:course-panel": [],
+}
+
+# Tabs shown on top of a section's list pages, so folded-in pages stay one
+# click away.
+SECTION_TABS = [
+    [
+        ("Tests", "dashboard:listening-list"),
+        ("Audio library", "dashboard:audio-library"),
+    ],
+    [
+        ("Writing queue", "dashboard:grading-queue"),
+        ("Speaking sessions", "dashboard:speaking-sessions"),
+        ("Band scales", "dashboard:band-scale-list"),
+    ],
+    [
+        ("Usage", "dashboard:analytics"),
+        ("Question quality", "dashboard:question-analysis"),
+    ],
+    [
+        ("Students", "dashboard:user-list"),
+        ("Attempts", "dashboard:attempt-list"),
+    ],
+]
+
+
+def _under(current, url):
+    # Prefix match so a detail page keeps its section highlighted, except for
+    # the overview, which would otherwise match everything.
+    return current == url or (url != "/dashboard/" and current.startswith(url))
 
 
 def build_nav(request):
     current = request.path
 
-    def item(label, url_name, icon, count=None, alert=False, **kwargs):
-        url = reverse(url_name, kwargs=kwargs) if kwargs else reverse(url_name)
+    def item(label, url_name, icon, count=None):
+        url = reverse(url_name)
+        urls = [url, *(reverse(name) for name in CHILD_PAGES.get(url_name, []))]
         return {
             "label": label,
             "url": url,
             "icon": icon,
-            "count": count,
-            # A count that needs someone (blocked students), not an inventory.
-            "alert": alert,
-            # Prefix match so a detail page keeps its section highlighted,
-            # except for the overview which would otherwise always match.
-            "active": current == url or (url != "/dashboard/" and current.startswith(url)),
+            # Only counts that ask someone to act; inventories live on the pages.
+            "count": count or None,
+            "active": any(_under(current, u) for u in urls),
         }
 
+    blocked = Enrollment.objects.filter(is_active=True, status=EnrollmentStatus.BLOCKED).count()
+    waiting = WritingSubmission.objects.filter(status="submitted").count()
+
+    # Icon names are from apps/dashboard/templatetags/icons.py.
     return [
-        # Icon names are from apps/dashboard/templatetags/icons.py.
         item("Overview", "dashboard:overview", "layout-dashboard"),
+        {"divider": "Students"},
+        item("Students", "dashboard:user-list", "users"),
+        item("EnglishUp course", "dashboard:course-panel", "graduation-cap", blocked),
         {"divider": "Content"},
-        item(
-            "Reading",
-            "dashboard:test-list",
-            "book-open",
-            Test.objects.filter(skill=Skill.READING).count(),
-        ),
-        item(
-            "Listening",
-            "dashboard:listening-list",
-            "headphones",
-            Test.objects.filter(skill=Skill.LISTENING).count(),
-        ),
-        item("Writing", "dashboard:writing-list", "pen-line", WritingTask.objects.count()),
-        item("Speaking", "dashboard:speaking-list", "mic", SpeakingTopic.objects.count()),
-        item("Audio", "dashboard:audio-library", "audio-lines", AudioAsset.objects.count()),
-        item(
-            "Vocabulary",
-            "dashboard:vocabulary-list",
-            "languages",
-            VocabularySection.objects.count(),
-        ),
+        item("Reading", "dashboard:test-list", "book-open"),
+        item("Listening", "dashboard:listening-list", "headphones"),
+        item("Writing", "dashboard:writing-list", "pen-line"),
+        item("Speaking", "dashboard:speaking-list", "mic"),
+        item("Vocabulary", "dashboard:vocabulary-list", "languages"),
         {"divider": "Marking"},
-        item(
-            "Grading queue",
-            "dashboard:grading-queue",
-            "clipboard-check",
-            WritingSubmission.objects.filter(status="submitted").count(),
-        ),
-        item("Speaking sessions", "dashboard:speaking-sessions", "messages-square"),
+        item("Grading", "dashboard:grading-queue", "clipboard-check", waiting),
         {"divider": "Insight"},
         item("Analytics", "dashboard:analytics", "bar-chart-3"),
-        item("Question quality", "dashboard:question-analysis", "circle-help"),
-        {"divider": "People"},
-        item("Students", "dashboard:user-list", "users"),
-        item("Attempts", "dashboard:attempt-list", "history"),
-        {"divider": "EnglishUp"},
-        item(
-            "Course panel",
-            "dashboard:course-panel",
-            "graduation-cap",
-            # Blocked students waiting for the teacher, not the class size.
-            Enrollment.objects.filter(is_active=True, status=EnrollmentStatus.BLOCKED).count()
-            or None,
-            alert=True,
-        ),
-        item("Course import", "dashboard:course-import", "upload"),
-        {"divider": "Settings"},
-        item("Band scales", "dashboard:band-scale-list", "sliders-horizontal"),
     ]
 
 
+def build_tabs(request):
+    current = request.path
+    for group in SECTION_TABS:
+        tabs = [
+            {"label": label, "url": reverse(name), "active": current == reverse(name)}
+            for label, name in group
+        ]
+        if any(tab["active"] for tab in tabs):
+            return tabs
+    return []
+
+
 def page_context(request, **extra):
-    return {"nav_items": build_nav(request), **extra}
+    return {"nav_items": build_nav(request), "section_tabs": build_tabs(request), **extra}

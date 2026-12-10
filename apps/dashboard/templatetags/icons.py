@@ -96,6 +96,7 @@ ICONS = {
         '<path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/>'
         '<path d="M16 18v4"/>'
     ),
+    "menu": '<path d="M4 12h16"/><path d="M4 6h16"/><path d="M4 18h16"/>',
     "log-out": (
         '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>'
         '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>'
