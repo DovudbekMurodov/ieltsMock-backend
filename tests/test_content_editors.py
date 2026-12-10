@@ -15,7 +15,7 @@ User = get_user_model()
 @pytest.fixture
 def staff_client(client, db):
     staff = User.objects.create_user(
-        email="editor2@example.com", password="pw-test-1234", is_staff=True
+        email="editor2@example.com", password="pw-test-1234", is_staff=True, is_superuser=True
     )
     client.force_login(staff)
     return client

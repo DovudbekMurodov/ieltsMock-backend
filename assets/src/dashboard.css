@@ -168,13 +168,84 @@
     @apply mx-1 h-5 w-px bg-gray-200;
   }
 
-  .nav-link {
-    @apply font-display flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold
-           text-gray-600 hover:bg-gray-50 transition-colors;
+  /* Sidebar. One fixed icon column so every label starts at the same x, and
+     one badge column on the right. Icon and label share currentColor, so the
+     active and hover states colour both at once. */
+  .sidebar {
+    @apply bg-white/90 backdrop-blur-xl;
   }
 
-  .nav-link--active {
-    @apply bg-coral-50 text-coral-600 hover:bg-coral-50;
+  .nav-heading {
+    @apply px-3 pt-5 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-400;
+  }
+
+  .nav-heading:first-child {
+    @apply pt-0;
+  }
+
+  .nav-link {
+    @apply font-display relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold
+           text-gray-600 transition-colors hover:bg-gray-100/70 hover:text-gray-900
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-400;
+  }
+
+  .nav-link + .nav-link {
+    @apply mt-0.5;
+  }
+
+  .nav-icon {
+    @apply flex h-5 w-5 shrink-0 items-center justify-center text-gray-400 transition-colors;
+  }
+
+  .nav-link:hover .nav-icon {
+    @apply text-gray-700;
+  }
+
+  /* Only counts that ask someone to act are shown, so they all read as alerts. */
+  .nav-count {
+    @apply ml-auto min-w-[1.25rem] rounded-full bg-coral-500 px-1.5 py-0.5 text-center text-[10px]
+           font-bold leading-none tabular-nums text-white;
+  }
+
+  .nav-link--active,
+  .nav-link--active:hover {
+    @apply bg-coral-50 text-coral-700;
+  }
+
+  /* Bar on the left edge: the active row is findable at a glance. */
+  .nav-link--active::before {
+    content: "";
+    @apply absolute -left-3 top-1.5 bottom-1.5 w-1 rounded-r-full bg-coral-500;
+  }
+
+  .nav-link--active .nav-icon,
+  .nav-link--active:hover .nav-icon {
+    @apply text-coral-600;
+  }
+
+  .tab {
+    @apply -mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-semibold
+           text-gray-500 transition-colors hover:text-gray-900
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-400 rounded-t-lg;
+  }
+
+  .tab--active {
+    @apply border-coral-500 text-coral-700;
+  }
+
+  /* Small square icon buttons: delete, move, drag. */
+  .icon-btn {
+    @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-gray-400
+           transition-colors hover:bg-gray-100 hover:text-gray-700
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-400;
+  }
+
+  .icon-btn--danger {
+    @apply hover:bg-red-50 hover:text-red-600;
+  }
+
+  .icon {
+    @apply inline-block align-middle;
   }
 }
 

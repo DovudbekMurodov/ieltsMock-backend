@@ -4,8 +4,10 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from apps.common.listcache import cached_list, fingerprint
 from apps.common.middleware import cache_public
 from apps.common.models import PublishStatus
+from apps.content.models import Pack
 
 from .models import WritingTask
 from .publishing import build_task_payload, model_answers_visible
@@ -17,18 +19,26 @@ def _published():
     return WritingTask.objects.filter(status=PublishStatus.PUBLISHED)
 
 
+def _build_list():
+    tasks = (
+        _published()
+        .select_related("pack")
+        .order_by("pack__order", "pack_position", "task_number", "slug")
+    )
+    return [build_task_payload(t, include_model_answers=False) for t in tasks]
+
+
 @extend_schema(operation_id="listWritingTasks",
     summary="List published writing tasks",
     responses={200: dict},)
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def task_list(request):
-    tasks = (
-        _published()
-        .select_related("pack")
-        .order_by("pack__order", "pack_position", "task_number", "slug")
+    results = cached_list(
+        "writing",
+        fingerprint(_published(), WritingTask.objects.all(), Pack.objects.all()),
+        _build_list,
     )
-    results = [build_task_payload(t, include_model_answers=False) for t in tasks]
     response = Response({"count": len(results), "results": results})
     return cache_public(response, max_age=MAX_AGE)
 

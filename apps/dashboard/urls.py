@@ -7,6 +7,7 @@ from . import audio_views as av
 from . import content_editors as ce
 from . import editor, export_views, views
 from . import grading_views as gv
+from . import staff_views as sv
 
 app_name = "dashboard"
 
@@ -56,6 +57,12 @@ urlpatterns = [
     path("students/<int:pk>/", views.user_detail, name="user-detail"),
     path("students/<int:pk>/course/", cv.course_access, name="course-access"),
     path("attempts/", views.attempt_list, name="attempt-list"),
+    path("staff/", sv.staff_list, name="staff-list"),
+    path("staff/new/", sv.staff_create, name="staff-create"),
+    path("staff/<int:pk>/", sv.staff_detail, name="staff-detail"),
+    path("staff/<int:pk>/password/", sv.staff_password, name="staff-password"),
+    path("staff/<int:pk>/delete/", sv.staff_delete, name="staff-delete"),
+    path("account/", sv.account, name="account"),
 
     path("course/", cv.course_panel, name="course-panel"),
     path("course/live/", cv.course_live, name="course-live"),

@@ -3,6 +3,8 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
 
+from apps.common import listcache
+
 
 @pytest.fixture(autouse=True)
 def clear_cache():
@@ -12,8 +14,10 @@ def clear_cache():
     into the next one, and failures depend on test ordering.
     """
     cache.clear()
+    listcache.clear()
     yield
     cache.clear()
+    listcache.clear()
 
 
 @pytest.fixture
@@ -26,7 +30,7 @@ def user(db):
 @pytest.fixture
 def staff_user(db):
     return get_user_model().objects.create_user(
-        email="staff@example.com", password="pw-test-1234", is_staff=True
+        email="staff@example.com", password="pw-test-1234", is_staff=True, is_superuser=True
     )
 
 

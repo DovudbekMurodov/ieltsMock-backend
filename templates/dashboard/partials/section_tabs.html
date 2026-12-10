@@ -1,0 +1,7 @@
+{# Pages folded into one sidebar entry, one click apart. #}
+<nav class="mb-6 flex gap-1 overflow-x-auto border-b border-gray-200" aria-label="Section">
+  {% for tab in section_tabs %}
+    <a href="{{ tab.url }}" class="tab {% if tab.active %}tab--active{% endif %}"
+       {% if tab.active %}aria-current="page"{% endif %}>{{ tab.label }}</a>
+  {% endfor %}
+</nav>

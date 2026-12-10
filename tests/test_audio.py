@@ -25,7 +25,12 @@ def upload(name="clip.mp3", data=None, content_type="audio/mpeg"):
 @pytest.fixture
 def staff_client(client, db):
     client.force_login(
-        User.objects.create_user(email="audio@example.com", password="pw-test-1234", is_staff=True)
+        User.objects.create_user(
+            email="audio@example.com",
+            password="pw-test-1234",
+            is_staff=True,
+            is_superuser=True,
+        )
     )
     return client
 

@@ -1,6 +1,7 @@
 {% extends "dashboard/base.html" %}
+{% load icons %}
 {% block title %}Kurs kontenti import{% endblock %}
-{% block eyebrow %}<a href="{% url 'dashboard:course-panel' %}" class="text-sm text-gray-400 hover:text-coral-600">← EnglishUp</a>{% endblock %}
+{% block eyebrow %}<a href="{% url 'dashboard:course-panel' %}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}EnglishUp</a>{% endblock %}
 {% block heading %}Kurs kontentini import qilish{% endblock %}
 {% block subheading %}
   <p class="text-gray-500">a2_content.json formatidagi fayl. Qayta import qilish mavjud unitlarni yangilaydi, dublikat yaratmaydi; o'quvchilar progressi saqlanadi.</p>

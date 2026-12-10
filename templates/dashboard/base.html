@@ -4,11 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Dashboard{% endblock %} · PrepPath</title>
+  {% include "dashboard/partials/favicon.html" %}
   <link rel="stylesheet" href="{% static 'dashboard/dashboard.css' %}">
   <script src="{% static 'dashboard/vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'dashboard/vendor/alpine.min.js' %}" defer></script>
+  <style>[x-cloak]{display:none!important}</style>
 </head>
 <body class="min-h-screen bg-[#FAFAFA] text-gray-900"
+      x-data="{ navOpen: false }"
       hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
 
   <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
@@ -18,7 +21,8 @@
 
   {% include "dashboard/partials/sidebar.html" %}
 
-  <main class="relative z-10 md:ml-64 px-4 sm:px-6 md:px-8 py-8">
+  <main class="relative z-10 md:ml-64 px-4 sm:px-6 md:px-8 py-6 md:py-8">
+    {% if section_tabs %}{% include "dashboard/partials/section_tabs.html" %}{% endif %}
     {% if messages %}
       <div class="mb-6 space-y-2">
         {% for message in messages %}

@@ -1,3 +1,4 @@
+{% load icons %}
 <div id="slot-{{ slot.part }}-{{ slot.kind|slugify }}" class="card p-5">
   <div class="flex items-center justify-between mb-3">
     <p class="label mb-0">{{ slot.label }}</p>
@@ -14,9 +15,9 @@
           <input class="input !py-1.5 text-sm" name="text" value="{{ item.text }}"
                  placeholder="{{ slot.label|slice:':-1' }}" aria-label="{{ slot.label }} {{ forloop.counter }}">
         </form>
-        <button type="button" class="text-gray-300 hover:text-red-500 text-xs px-1 shrink-0" aria-label="Delete"
+        <button type="button" class="icon-btn icon-btn--danger" aria-label="Delete"
                 hx-delete="{% url 'dashboard:hx-speaking-item' item.pk %}"
-                hx-target="#slot-{{ slot.part }}-{{ slot.kind|slugify }}" hx-swap="outerHTML">✕</button>
+                hx-target="#slot-{{ slot.part }}-{{ slot.kind|slugify }}" hx-swap="outerHTML">{% icon "x" size=14 %}</button>
       </div>
     {% empty %}
       <p class="text-sm text-gray-400 py-2">Nothing here yet.</p>

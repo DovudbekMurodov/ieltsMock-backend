@@ -1,0 +1,88 @@
+{% extends "dashboard/base.html" %}
+{% load icons %}
+{% block title %}{{ target.email }}{% endblock %}
+{% block eyebrow %}<a href="{% url 'dashboard:staff-list' %}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}Staff</a>{% endblock %}
+{% block heading %}{{ target.email }}{% endblock %}
+{% block subheading %}
+  <p class="text-gray-500">
+    {% if role == Role.SUPER %}Super admin{% elif role == Role.ADMIN %}Admin{% else %}Student · no dashboard access{% endif %}
+    {% if not target.is_active %} · <span class="text-red-600">deactivated</span>{% endif %}
+    · last sign-in {{ target.last_login|date:"j M Y, H:i"|default:"never" }}
+  </p>
+{% endblock %}
+
+{% block content %}
+<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+  <div class="space-y-4">
+    <form method="post" class="card space-y-5 p-6" x-data="{ role: '{{ form.role.value }}' }">
+      {% csrf_token %}
+      <p class="label">Account</p>
+      {% for e in form.non_field_errors %}<p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ e }}</p>{% endfor %}
+      {% include "dashboard/staff/_field.html" with field=form.email %}
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% include "dashboard/staff/_field.html" with field=form.first_name %}
+        {% include "dashboard/staff/_field.html" with field=form.last_name %}
+      </div>
+      <div>
+        <label class="label" for="{{ form.role.id_for_label }}">Role</label>
+        <select name="role" id="{{ form.role.id_for_label }}" class="input" x-model="role" {% if form.role.field.disabled %}disabled{% endif %}>
+          {% for value, label in form.role.field.choices %}<option value="{{ value }}" {% if form.role.value == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        {% if form.role.field.disabled %}<p class="mt-1 text-xs text-gray-400">You cannot change your own super admin role.</p>{% endif %}
+        {% for e in form.role.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+      </div>
+      {% include "dashboard/staff/_sections.html" with errors=form.sections.errors %}
+      <label class="flex items-start gap-2 text-sm text-gray-700">
+        <input type="checkbox" name="is_active" class="mt-0.5 h-4 w-4 rounded border-gray-300 text-coral-600 focus:ring-coral-400"
+               {% if form.is_active.value %}checked{% endif %} {% if form.is_active.field.disabled %}disabled{% endif %}>
+        <span>Active<span class="block text-xs text-gray-400">{% if form.is_active.field.disabled %}You cannot deactivate your own account.{% else %}Inactive accounts cannot sign in anywhere, and their devices are signed out.{% endif %}</span></span>
+      </label>
+      <div class="pt-1"><button type="submit" class="btn-primary btn-md">Save</button></div>
+    </form>
+
+    <div class="card p-6">
+      <p class="label">History</p>
+      <ul class="divide-y divide-gray-100 text-sm">
+        {% for e in events %}
+          <li class="py-2">
+            <span class="font-semibold text-gray-800">{{ e.get_action_display }}</span>
+            {% if e.detail %}<span class="text-gray-600"> · {{ e.detail }}</span>{% endif %}
+            <div class="text-xs text-gray-400">{{ e.created_at|date:"j M Y, H:i" }} · by {{ e.actor_email|default:"system" }}</div>
+          </li>
+        {% empty %}
+          <li class="py-2 text-gray-400">No changes recorded yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="space-y-4">
+    <div class="card p-6">
+      <p class="label">Change password</p>
+      {% if is_self %}
+        <p class="text-sm text-gray-500">Change your own password under <a class="font-semibold text-coral-600 hover:text-coral-700" href="{% url 'dashboard:account' %}">My account</a>; it asks for your current one.</p>
+      {% else %}
+        <form method="post" action="{% url 'dashboard:staff-password' target.pk %}" class="space-y-4" autocomplete="off">
+          {% csrf_token %}
+          {% include "dashboard/staff/_field.html" with field=password_form.new_password1 show_help=True %}
+          {% include "dashboard/staff/_field.html" with field=password_form.new_password2 %}
+          <p class="text-xs text-gray-400">They are signed out everywhere and use the new password from the next sign-in.</p>
+          <button type="submit" class="btn-secondary btn-md">Set password</button>
+        </form>
+      {% endif %}
+    </div>
+
+    {% if can_delete %}
+      <div class="card border-red-200 p-6">
+        <p class="label !text-red-700">Delete account</p>
+        <p class="mb-3 text-sm text-gray-500">Permanent. Deactivating is usually enough and keeps the history.</p>
+        <form method="post" action="{% url 'dashboard:staff-delete' target.pk %}" class="space-y-3" autocomplete="off">
+          {% csrf_token %}
+          {% include "dashboard/staff/_field.html" with field=delete_form.confirm %}
+          <button type="submit" class="btn-danger btn-md">Delete permanently</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

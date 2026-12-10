@@ -45,3 +45,71 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.email or self.get_full_name() or f"user #{self.pk}"
+
+
+class DashboardSection(models.TextChoices):
+    """Parts of the staff dashboard an admin can be given.
+
+    Super admins (``is_superuser``) always have every section; the list below
+    only matters for admins (``is_staff`` without ``is_superuser``).
+    """
+
+    CONTENT = "content", _("Content")
+    GRADING = "grading", _("Grading")
+    STUDENTS = "students", _("Students")
+    COURSE = "course", _("EnglishUp course")
+    ANALYTICS = "analytics", _("Analytics")
+    STAFF = "staff", _("Staff management")
+    SETTINGS = "settings", _("Settings")
+
+
+class StaffAccess(models.Model):
+    """Which dashboard sections an admin may open.
+
+    Roles map onto Django's own flags rather than a parallel system:
+    super admin = is_staff + is_superuser, admin = is_staff, student = neither.
+    A staff user with no row here has no sections (fail closed).
+    """
+
+    user = models.OneToOneField(
+        "accounts.User", on_delete=models.CASCADE, related_name="staff_access"
+    )
+    sections = models.JSONField(default=list, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.user} · {', '.join(self.sections) or 'no sections'}"
+
+
+class StaffAuditAction(models.TextChoices):
+    CREATED = "created", _("Created")
+    PROFILE = "profile", _("Profile changed")
+    ROLE = "role", _("Role changed")
+    SECTIONS = "sections", _("Sections changed")
+    PASSWORD = "password", _("Password changed")
+    ACTIVATED = "activated", _("Activated")
+    DEACTIVATED = "deactivated", _("Deactivated")
+    DELETED = "deleted", _("Deleted")
+
+
+class StaffAuditEvent(models.Model):
+    """Who changed what on a staff account. Never holds a password."""
+
+    # Emails are copied so the trail survives either account being deleted.
+    actor = models.ForeignKey(
+        "accounts.User", null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    actor_email = models.CharField(max_length=254, blank=True)
+    target = models.ForeignKey(
+        "accounts.User", null=True, on_delete=models.SET_NULL, related_name="staff_audit"
+    )
+    target_email = models.CharField(max_length=254, blank=True)
+    action = models.CharField(max_length=16, choices=StaffAuditAction.choices)
+    detail = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.actor_email or 'system'} {self.action} {self.target_email}"

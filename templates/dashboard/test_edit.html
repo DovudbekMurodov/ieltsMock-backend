@@ -1,9 +1,10 @@
 {% extends "dashboard/base.html" %}
+{% load icons %}
 {% load static %}
 
 {% block title %}{{ test.title }}{% endblock %}
 {% block eyebrow %}
-  <a href="{% url 'dashboard:test-list' %}" class="text-sm text-gray-400 hover:text-coral-600">← All tests</a>
+  <a href="{% url 'dashboard:test-list' %}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}All tests</a>
 {% endblock %}
 {% block heading %}{{ test.title }}{% endblock %}
 {% block subheading %}
@@ -87,10 +88,10 @@
                    hx-trigger="change, keyup changed delay:600ms"
                    aria-label="Part name">
             {% if test.sections.count > 1 %}
-              <button type="button" class="text-gray-300 hover:text-red-500 px-1 text-sm shrink-0"
+              <button type="button" class="icon-btn icon-btn--danger"
                       aria-label="Delete this part"
                       hx-delete="{% url 'dashboard:hx-section' section.pk %}"
-                      hx-confirm="Delete this part and every question in it?">✕</button>
+                      hx-confirm="Delete this part and every question in it?">{% icon "x" size=14 %}</button>
             {% endif %}
           </div>
 
