@@ -1,0 +1,62 @@
+{% load icons %}
+{# One item card; the checkbox joins the bulk-move form named by form_id. #}
+<div class="card card-hover p-5 relative">
+  {% if selectable %}
+    <label class="absolute top-4 left-4 z-10 inline-flex h-5 w-5 items-center justify-center" title="Tanlash">
+      <input type="checkbox" name="items" value="{{ item.pk }}" form="move-form"
+             class="h-4 w-4 rounded border-gray-300 text-coral-500 focus:ring-coral-400"
+             x-model="picked">
+    </label>
+  {% endif %}
+  <div class="{% if selectable %} pl-7 {% endif %}">
+  {% if skill == "writing" %}
+    <a href="{% url 'dashboard:writing-edit' item.slug %}" class="block">
+      <div class="flex items-start justify-between gap-2 mb-2">
+        <p class="text-xs font-bold uppercase tracking-wide text-coral-500">{% if item.pack_label %}{{ item.pack_label }} · {% endif %}{{ item.get_type_display }}</p>
+        <span class="badge-{{ item.status }} shrink-0">{{ item.get_status_display }}</span>
+      </div>
+      <p class="font-semibold text-gray-900 mb-4 line-clamp-3 leading-snug">{{ item.prompt }}</p>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400 font-medium">
+        <span>Task {{ item.task_number }}</span>
+        <span>{{ item.suggested_time_minutes }} min</span>
+        <span>{{ item.target_words }}+ words</span>
+        <span>{{ item.answer_total }} model answer{{ item.answer_total|pluralize }}</span>
+      </div>
+    </a>
+    {% if show_folder %}<p class="mt-3 text-xs text-gray-500 inline-flex items-center gap-1">{% icon "folder" size=13 %} {{ item.pack.title|default:"Papkasiz" }}</p>{% endif %}
+    <div class="mt-4 pt-3 border-t border-gray-100 flex justify-end">
+      <a href="{% url 'dashboard:paper-preview' "writing" item.slug %}" class="inline-flex items-center gap-1 text-xs font-semibold text-coral-600 hover:text-coral-700">Preview &amp; export {% icon "arrow-right" size=14 %}</a>
+    </div>
+  {% elif skill == "speaking" %}
+    <a href="{% url 'dashboard:speaking-edit' item.slug %}" class="block">
+      <div class="flex items-start justify-between gap-2 mb-2">
+        <p class="font-bold text-gray-900">{{ item.title }}</p>
+        <span class="badge-{{ item.status }} shrink-0">{{ item.get_status_display }}</span>
+      </div>
+      <p class="text-sm text-gray-500 mb-4">{{ item.cue_card.title|default:"No cue card yet" }}</p>
+      <p class="text-xs text-gray-400 font-medium">{% if item.pack_label %}{{ item.pack_label }} · {% endif %}{{ item.item_total }} items</p>
+    </a>
+    {% if show_folder %}<p class="mt-3 text-xs text-gray-500 inline-flex items-center gap-1">{% icon "folder" size=13 %} {{ item.pack.title|default:"Papkasiz" }}</p>{% endif %}
+    <div class="mt-4 pt-3 border-t border-gray-100 flex justify-end">
+      <a href="{% url 'dashboard:paper-preview' "speaking" item.slug %}" class="inline-flex items-center gap-1 text-xs font-semibold text-coral-600 hover:text-coral-700">Preview &amp; export {% icon "arrow-right" size=14 %}</a>
+    </div>
+  {% else %}
+    <a href="{% url 'dashboard:test-edit' item.pk %}" class="block">
+      <div class="flex items-start justify-between gap-2 mb-2">
+        <p class="font-bold text-gray-900 leading-snug">{{ item.title }}</p>
+        <span class="badge-{{ item.status }} shrink-0">{{ item.get_status_display }}</span>
+      </div>
+      <p class="text-xs text-gray-400 mb-4 font-mono">{{ item.slug }}</p>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400 font-medium">
+        <span>{{ item.time_limit_minutes }} min</span>
+        <span>{{ item.question_total }} question{{ item.question_total|pluralize }}</span>
+        {% if item.published_at %}<span>published {{ item.published_at|timesince }} ago</span>{% endif %}
+      </div>
+    </a>
+    {% if show_folder %}<p class="mt-3 text-xs text-gray-500 inline-flex items-center gap-1">{% icon "folder" size=13 %} {{ item.pack.title|default:"Papkasiz" }}</p>{% endif %}
+    <div class="mt-4 pt-3 border-t border-gray-100 flex justify-end">
+      <a href="{% url 'dashboard:paper-preview' "test" item.pk %}" class="inline-flex items-center gap-1 text-xs font-semibold text-coral-600 hover:text-coral-700">Preview &amp; export {% icon "arrow-right" size=14 %}</a>
+    </div>
+  {% endif %}
+  </div>
+</div>
