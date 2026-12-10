@@ -18,6 +18,7 @@ from rest_framework.response import Response
 
 from apps.common.throttles import WriteThrottle
 
+from .activity import day_counts, parse_tz, prep_path_items
 from .models import TrackEntry, TrackSkill
 from .scoring import MAX_CLIENT_ID, validate_entry
 
@@ -153,34 +154,71 @@ def entries(request):
         return _create(request)
 
     params = request.query_params
+    start, end = _range(request, default_days=DEFAULT_DAYS)
+    skill = _skill_param(params)
+
+    rows = TrackEntry.objects.filter(user=request.user, date__gte=start, date__lte=end)
+    if skill:
+        rows = rows.filter(skill=skill)
+
+    results = [entry_payload(e) for e in rows]
+    body = {
+        "from": start.isoformat(),
+        "to": end.isoformat(),
+        "count": len(results),
+        # Lets the page offer "older days" only when there are any.
+        "hasOlder": TrackEntry.objects.filter(user=request.user, date__lt=start).exists(),
+        "results": results,
+    }
+    if params.get("include") == "prepPath":
+        body["prepPath"] = prep_path_items(
+            request.user, start, end, parse_tz(params.get("tz")), skill
+        )
+    return Response(body)
+
+
+def _skill_param(params):
+    skill = params.get("skill")
+    if skill and skill not in TrackSkill.values:
+        raise ValidationError({"skill": "Unknown skill."})
+    return skill or None
+
+
+def _range(request, *, default_days):
+    """from/to (or a single date) from the query string, checked."""
+    params = request.query_params
+    if params.get("date"):
+        day = _parse_day(params["date"], "date")
+        return day, day
     today = _client_today(request)
     end = _parse_day(params["to"], "to") if params.get("to") else today
     start = (
         _parse_day(params["from"], "from")
         if params.get("from")
-        else end - datetime.timedelta(days=DEFAULT_DAYS - 1)
+        else end - datetime.timedelta(days=default_days - 1)
     )
     if start > end:
         raise ValidationError({"from": "Must not be after 'to'."})
     if (end - start).days >= MAX_DAYS:
         raise ValidationError({"from": f"At most {MAX_DAYS} days at once."})
+    return start, end
 
-    rows = TrackEntry.objects.filter(user=request.user, date__gte=start, date__lte=end)
-    skill = params.get("skill")
-    if skill:
-        if skill not in TrackSkill.values:
-            raise ValidationError({"skill": "Unknown skill."})
-        rows = rows.filter(skill=skill)
 
-    results = [entry_payload(e) for e in rows]
+@extend_schema(
+    operation_id="trackDays",
+    summary="Results per day (manual and PrepPath, by skill) for a calendar",
+    responses={200: dict},
+)
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def days(request):
+    start, end = _range(request, default_days=DEFAULT_DAYS)
+    tz = parse_tz(request.query_params.get("tz"))
     return Response(
         {
             "from": start.isoformat(),
             "to": end.isoformat(),
-            "count": len(results),
-            # Lets the page offer "older days" only when there are any.
-            "hasOlder": TrackEntry.objects.filter(user=request.user, date__lt=start).exists(),
-            "results": results,
+            "days": day_counts(request.user, start, end, tz),
         }
     )
 
@@ -252,52 +290,92 @@ def entry_detail(request, pk):
 # --- summary -----------------------------------------------------------------------
 
 
-def _window(rows, since):
-    chosen = [r for r in rows if r.date >= since]
-    bands = [float(r.band) for r in chosen if r.band is not None]
-    pcts = [r.pct for r in chosen if r.pct is not None]
+def _window(points, since):
+    chosen = [p for p in points if p["date"] >= since]
+    bands = [p["band"] for p in chosen if p["band"] is not None]
+    pcts = [p["pct"] for p in chosen if p["pct"] is not None]
     return {
         "count": len(chosen),
         "avgBand": round(sum(bands) / len(bands), 2) if bands else None,
         "avgPct": round(sum(pcts) / len(pcts), 1) if pcts else None,
-        "minutes": sum(r.minutes or 0 for r in chosen),
+        "minutes": sum(p["minutes"] or 0 for p in chosen),
+    }
+
+
+def _manual_point(entry):
+    return {
+        "key": f"entry-{entry.id}",
+        "source": "manual",
+        "date": entry.date,
+        "at": entry.created_at,
+        "band": float(entry.band) if entry.band is not None else None,
+        "pct": entry.pct,
+        "minutes": entry.minutes,
+    }
+
+
+def _prep_point(item):
+    return {
+        "key": item["key"],
+        "source": "prepPath",
+        "date": datetime.date.fromisoformat(item["date"]),
+        "at": item["at"],
+        "band": float(item["band"]) if item.get("band") is not None else None,
+        "pct": item.get("pct"),
+        "minutes": item.get("minutes"),
     }
 
 
 @extend_schema(
     operation_id="trackSummary",
-    summary="Per-skill averages for the last 7 and 30 days, and the recent trend",
+    summary=(
+        "Per-skill averages for the last 7 and 30 days and the recent trend, "
+        "counting both typed-in results and PrepPath tests"
+    ),
     responses={200: dict},
 )
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def summary(request):
     today = _client_today(request)
+    tz = parse_tz(request.query_params.get("tz"))
     since30 = today - datetime.timedelta(days=29)
     since7 = today - datetime.timedelta(days=6)
 
+    # PrepPath work from the last year, three queries for every skill at once.
+    prep = [
+        _prep_point(item) | {"skill": item["skill"]}
+        for item in prep_path_items(
+            request.user, today - datetime.timedelta(days=MAX_DAYS - 1), today, tz
+        )
+    ]
+
     skills = []
     for skill in TrackSkill.values:
-        mine = TrackEntry.objects.filter(user=request.user, skill=skill)
-        recent = list(mine.filter(date__gte=since30, date__lte=today))
-        trend = list(
-            mine.filter(date__lte=today).order_by("-date", "-created_at", "-id")[:TREND_SIZE]
-        )
-        trend.reverse()
+        mine = TrackEntry.objects.filter(user=request.user, skill=skill, date__lte=today)
+        recent = [_manual_point(e) for e in mine.filter(date__gte=since30)]
+        latest = [
+            _manual_point(e) for e in mine.order_by("-date", "-created_at", "-id")[:TREND_SIZE]
+        ]
+        site = [p for p in prep if p["skill"] == skill]
+
+        window = recent + [p for p in site if p["date"] >= since30]
+        trend = sorted(latest + site, key=lambda p: (p["date"], p["at"]))[-TREND_SIZE:]
         skills.append(
             {
                 "skill": skill,
-                "total": mine.count(),
-                "last7": _window(recent, since7),
-                "last30": _window(recent, since30),
+                "total": mine.count() + len(site),
+                "last7": _window(window, since7),
+                "last30": _window(window, since30),
                 "trend": [
                     {
-                        "id": r.id,
-                        "date": r.date.isoformat(),
-                        "band": str(r.band) if r.band is not None else None,
-                        "pct": r.pct,
+                        "key": p["key"],
+                        "source": p["source"],
+                        "date": p["date"].isoformat(),
+                        "band": f"{p['band']:.1f}" if p["band"] is not None else None,
+                        "pct": p["pct"],
                     }
-                    for r in trend
+                    for p in trend
                 ],
             }
         )
