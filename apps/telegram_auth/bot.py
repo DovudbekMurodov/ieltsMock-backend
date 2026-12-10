@@ -78,7 +78,7 @@ def profile_photo(telegram_id: int, *, max_bytes: int, max_side: int = 640) -> b
     512px anyway). The download URL carries the token, so it is never logged.
     """
     photos = call("getUserProfilePhotos", {"user_id": telegram_id, "limit": 1})
-    if not photos or not photos.get("photos"):
+    if not photos or not photos.get("photos") or not photos["photos"][0]:
         return None
     sizes = sorted(photos["photos"][0], key=lambda size: size.get("width", 0))
     fitting = [size for size in sizes if size.get("width", 0) <= max_side] or sizes[:1]

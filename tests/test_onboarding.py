@@ -134,6 +134,12 @@ def test_username_check_is_throttled(client):
 
 
 # --- the Telegram photo -------------------------------------------------------------
+#
+# Hermetic: the token comes from settings here (never the environment), and the
+# Bot API is faked at its two network edges -- bot.call for the JSON methods and
+# urllib's urlopen for the file download -- so nothing ever reaches Telegram.
+
+TOKEN = "000:test-photo-token"
 
 
 def jpeg(size=(300, 300)):
@@ -142,69 +148,143 @@ def jpeg(size=(300, 300)):
     return buffer.getvalue()
 
 
-def test_the_telegram_photo_becomes_the_avatar(client, signed_in, tmp_path, settings):
-    settings.MEDIA_ROOT = tmp_path
-    TelegramAccount.objects.create(user=signed_in, telegram_id=42)
+class FakeTelegram:
+    """getUserProfilePhotos / getFile / the file download, with recorded calls."""
 
-    with mock.patch.object(bot, "profile_photo", return_value=jpeg()) as fetch:
-        response = client.post(reverse("api:telegram:photo"))
+    def __init__(self):
+        self.photos = [[{"file_id": "small", "width": 160}, {"file_id": "mid", "width": 640}]]
+        self.file_bytes = jpeg()
+        self.error = None
+        self.calls = []
+        self.urls = []
+
+    def call(self, method, payload=None, **kwargs):
+        self.calls.append((method, payload))
+        if self.error:
+            raise bot.TelegramError(f"{method}: {self.error}")
+        if method == "getUserProfilePhotos":
+            return {"total_count": len(self.photos), "photos": self.photos}
+        if method == "getFile":
+            return {"file_id": payload["file_id"], "file_path": "photos/file_1.jpg"}
+        raise AssertionError(f"unexpected Bot API call {method}")
+
+    def urlopen(self, url, timeout=None):
+        self.urls.append(url)
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = self.file_bytes
+        return response
+
+
+@pytest.fixture
+def telegram_api(settings, monkeypatch, tmp_path):
+    settings.TELEGRAM_BOT_TOKEN = TOKEN
+    settings.MEDIA_ROOT = tmp_path
+    fake = FakeTelegram()
+    monkeypatch.setattr(bot, "call", fake.call)
+    monkeypatch.setattr(bot.urllib.request, "urlopen", fake.urlopen)
+    return fake
+
+
+@pytest.fixture
+def linked(signed_in):
+    TelegramAccount.objects.create(user=signed_in, telegram_id=42)
+    return signed_in
+
+
+def take_photo(client):
+    return client.post(reverse("api:telegram:photo"))
+
+
+def test_the_telegram_photo_becomes_the_avatar(client, linked, telegram_api):
+    response = take_photo(client)
 
     assert response.status_code == 200
     assert response.json()["avatar"].endswith(".jpg")
-    assert fetch.call_args.args == (42,)
+    assert telegram_api.calls == [
+        ("getUserProfilePhotos", {"user_id": 42, "limit": 1}),
+        ("getFile", {"file_id": "mid"}),
+    ]
+    assert telegram_api.urls == [f"https://api.telegram.org/file/bot{TOKEN}/photos/file_1.jpg"]
 
 
-def test_no_telegram_photo(client, signed_in):
-    TelegramAccount.objects.create(user=signed_in, telegram_id=42)
+def test_the_largest_size_within_640px_is_chosen(client, linked, telegram_api):
+    telegram_api.photos = [
+        [
+            {"file_id": "small", "width": 160},
+            {"file_id": "mid", "width": 640},
+            {"file_id": "big", "width": 1280},
+        ]
+    ]
 
-    with mock.patch.object(bot, "profile_photo", return_value=None):
-        response = client.post(reverse("api:telegram:photo"))
+    take_photo(client)
+
+    assert telegram_api.calls[1] == ("getFile", {"file_id": "mid"})
+
+
+@pytest.mark.parametrize("photos", [[], [[]]])
+def test_no_telegram_photo(client, linked, telegram_api, photos):
+    telegram_api.photos = photos
+
+    response = take_photo(client)
 
     assert response.status_code == 404
+    assert response.json()["detail"] == "Telegram'da profil rasmi topilmadi."
 
 
-def test_the_telegram_photo_needs_a_link(client, signed_in):
-    assert client.post(reverse("api:telegram:photo")).status_code == 400
+def test_an_oversized_photo_is_refused_before_downloading(client, linked, telegram_api):
+    telegram_api.photos = [[{"file_id": "huge", "width": 640, "file_size": 50 * 1024 * 1024}]]
+
+    assert take_photo(client).status_code == 404
+    assert telegram_api.urls == []
 
 
-def test_a_telegram_failure_is_a_503_without_the_token(client, signed_in, caplog):
-    TelegramAccount.objects.create(user=signed_in, telegram_id=42)
+def test_a_file_that_is_not_an_image_is_refused(client, linked, telegram_api):
+    telegram_api.file_bytes = b"<html>not a photo</html>"
 
-    with mock.patch.object(bot, "profile_photo", side_effect=bot.TelegramError("getFile: x")):
-        response = client.post(reverse("api:telegram:photo"))
+    response = take_photo(client)
+
+    assert response.status_code == 400
+
+
+def test_the_telegram_photo_needs_a_link(client, signed_in, telegram_api):
+    assert take_photo(client).status_code == 400
+    assert telegram_api.calls == []
+
+
+def test_without_a_bot_token_the_photo_is_unavailable(client, linked, telegram_api, settings):
+    settings.TELEGRAM_BOT_TOKEN = ""
+
+    assert take_photo(client).status_code == 503
+    assert telegram_api.calls == []
+
+
+def test_telegram_unreachable_is_a_clear_503_without_the_token(
+    client, linked, telegram_api, caplog
+):
+    telegram_api.error = "URLError"
+
+    response = take_photo(client)
 
     assert response.status_code == 503
-    assert "test-bot-token" not in caplog.text
+    assert response.json()["detail"] == (
+        "Telegram bilan bog'lanib bo'lmadi. Keyinroq urinib ko'ring."
+    )
+    assert TOKEN not in caplog.text
 
 
-def test_profile_photo_picks_a_size_and_never_logs_the_url(settings):
-    settings.TELEGRAM_BOT_TOKEN = "123:secret"
-    photos = {
-        "photos": [
-            [
-                {"file_id": "small", "width": 160},
-                {"file_id": "mid", "width": 640},
-                {"file_id": "big", "width": 1280},
-            ]
-        ]
-    }
-    calls = []
+def test_a_failed_download_is_a_503_without_the_token(
+    client, linked, telegram_api, caplog, monkeypatch
+):
+    def unreachable(url, timeout=None):
+        raise bot.urllib.error.URLError(f"cannot reach {url}")
 
-    def fake_call(method, payload=None, **kwargs):
-        calls.append((method, payload))
-        return photos if method == "getUserProfilePhotos" else {"file_path": "photos/a.jpg"}
+    monkeypatch.setattr(bot.urllib.request, "urlopen", unreachable)
 
-    response = mock.MagicMock()
-    response.__enter__.return_value.read.return_value = b"jpeg-bytes"
-    with (
-        mock.patch.object(bot, "call", side_effect=fake_call),
-        mock.patch.object(bot.urllib.request, "urlopen", return_value=response) as opened,
-    ):
-        data = bot.profile_photo(42, max_bytes=1000)
+    response = take_photo(client)
 
-    assert data == b"jpeg-bytes"
-    assert calls[1] == ("getFile", {"file_id": "mid"})
-    assert opened.call_args.args[0].endswith("/file/bot123:secret/photos/a.jpg")
+    assert response.status_code == 503
+    assert TOKEN not in caplog.text
+    assert TOKEN not in response.content.decode()
 
 
 # --- public names ------------------------------------------------------------------------
