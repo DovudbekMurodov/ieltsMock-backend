@@ -190,3 +190,90 @@ class UserWord(TimeStampedModel):
 
     def __str__(self):
         return self.term
+
+
+# --- card results and the mistakes folder ---------------------------------------
+
+
+class VocabularyCardResult(models.Model):
+    """One flashcard answer ("I knew it" / "I didn't"), sent by the client in batches.
+
+    The word links are SET_NULL so deleting a folder or a section keeps the
+    student's activity history (the per-day counts) intact.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="vocabulary_card_results"
+    )
+    # Client-generated, so a retried batch is recognised and ignored.
+    client_id = models.CharField(max_length=64)
+    user_word = models.ForeignKey(
+        UserWord, on_delete=models.SET_NULL, null=True, blank=True, related_name="card_results"
+    )
+    section_word = models.ForeignKey(
+        VocabularyWord,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="card_results",
+    )
+    known = models.BooleanField()
+    # The client's local date, which is what the day buckets and streaks use.
+    day = models.DateField()
+    answered_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-answered_at", "-id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "client_id"], name="unique_card_result_per_client_id"
+            )
+        ]
+        indexes = [models.Index(fields=["user", "day"])]
+
+    def __str__(self):
+        return f"{self.user} / {'known' if self.known else 'missed'} on {self.day}"
+
+
+class VocabularyMistake(models.Model):
+    """How often a user has missed one word, and whether it sits in their mistakes folder."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="vocabulary_mistakes"
+    )
+    user_word = models.ForeignKey(
+        UserWord, on_delete=models.CASCADE, null=True, blank=True, related_name="mistakes"
+    )
+    section_word = models.ForeignKey(
+        VocabularyWord, on_delete=models.CASCADE, null=True, blank=True, related_name="mistakes"
+    )
+    misses = models.PositiveIntegerField(default=0)
+    in_folder = models.BooleanField(default=False)
+    added_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-added_at", "-id")
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(user_word__isnull=False, section_word__isnull=True)
+                    | models.Q(user_word__isnull=True, section_word__isnull=False)
+                ),
+                name="vocabulary_mistake_has_one_word",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "user_word"],
+                condition=models.Q(user_word__isnull=False),
+                name="unique_mistake_per_user_word",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "section_word"],
+                condition=models.Q(section_word__isnull=False),
+                name="unique_mistake_per_section_word",
+            ),
+        ]
+        indexes = [models.Index(fields=["user", "in_folder"])]
+
+    def __str__(self):
+        return f"{self.user} / {self.user_word or self.section_word} ({self.misses})"
