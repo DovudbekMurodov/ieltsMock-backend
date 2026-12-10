@@ -15,7 +15,7 @@ def backfill(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("accounts", "0005_backfill_staff_access"),
+        ("accounts", "0006_profile_onboarding"),
     ]
 
     operations = [
