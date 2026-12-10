@@ -434,3 +434,14 @@ def test_an_unpublished_draft_is_never_served_while_being_edited(staff_client, c
     staff_client.post(reverse("dashboard:hx-question-create", args=[group.pk]))
 
     assert client.get(reverse("api:test-detail", args=[draft.slug])).status_code == 404
+
+
+@pytest.mark.django_db
+def test_login_and_dashboard_pages_link_the_brand_favicon(client, staff):
+    login = client.get(reverse("dashboard:login")).content.decode()
+    assert "brand/favicon.svg" in login
+    assert "brand/apple-touch-icon.png" in login
+
+    client.force_login(staff)
+    home = client.get(reverse("dashboard:overview")).content.decode()
+    assert "brand/favicon.svg" in home
