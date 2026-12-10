@@ -1,9 +1,35 @@
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 User = get_user_model()
+
+MIN_AGE, MAX_AGE = 10, 80
+
+
+def validate_band(value, *, low=1):
+    """IELTS bands: whole or half, between ``low`` and 9."""
+    if value is None:
+        return value
+    if not (low <= value <= 9) or (value * 2) % 1:
+        raise serializers.ValidationError(f"{low}.0 dan 9.0 gacha, 0.5 qadam bilan.")
+    return value
+
+
+def username_problem(value: str, user=None) -> str | None:
+    """Why ``value`` cannot be this user's username, or None if it can."""
+    import re
+
+    if not re.fullmatch(r"[a-z0-9_]{3,20}", value or ""):
+        return "3-20 ta kichik lotin harfi, raqam yoki pastki chiziq (_)."
+    taken = User.objects.filter(username=value)
+    if user is not None and user.pk:
+        taken = taken.exclude(pk=user.pk)
+    if taken.exists():
+        return "Bu username band."
+    return None
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -14,16 +40,28 @@ class UserSerializer(serializers.ModelSerializer):
     # Null unless staff enrolled this user in the teacher's course; tells the
     # SPA whether to show it, and whether to hide everything else.
     course = serializers.SerializerMethodField()
+    # True until the onboarding wizard has collected the required profile.
+    needs_onboarding = serializers.BooleanField(read_only=True)
+    # The phone verified through Telegram, if any; read-only here.
+    phone = serializers.SerializerMethodField()
+    username = serializers.CharField(
+        max_length=20, required=False, allow_null=True, allow_blank=True
+    )
 
     class Meta:
         model = User
         fields = (
             "id",
             "email",
+            "username",
             "first_name",
             "last_name",
             "avatar",
+            "phone",
+            "birth_year",
             "target_band",
+            "current_band",
+            "test_type",
             "exam_date",
             "country",
             "timezone",
@@ -31,8 +69,37 @@ class UserSerializer(serializers.ModelSerializer):
             "is_staff",
             "date_joined",
             "course",
+            "needs_onboarding",
         )
         read_only_fields = ("id", "email", "is_staff", "date_joined")
+
+    def validate_username(self, value):
+        value = (value or "").strip().lower().lstrip("@")
+        if not value:
+            return None
+        problem = username_problem(value, self.instance)
+        if problem:
+            raise serializers.ValidationError(problem)
+        return value
+
+    def validate_birth_year(self, value):
+        if value is None:
+            return value
+        age = timezone.now().year - value
+        if not (MIN_AGE <= age <= MAX_AGE):
+            raise serializers.ValidationError(f"Yosh {MIN_AGE} dan {MAX_AGE} gacha bo'lishi kerak.")
+        return value
+
+    def validate_target_band(self, value):
+        return validate_band(value, low=5)
+
+    def validate_current_band(self, value):
+        return validate_band(value)
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_phone(self, user):
+        account = getattr(user, "telegram", None)
+        return getattr(account, "phone", None) if account else None
 
     @extend_schema_field(serializers.DictField(allow_null=True))
     def get_course(self, user):
@@ -110,3 +177,9 @@ class RevokedCountSerializer(serializers.Serializer):
 
 class VerifyRequestSerializer(serializers.Serializer):
     token = serializers.CharField()
+
+
+class UsernameCheckSerializer(serializers.Serializer):
+    username = serializers.CharField()
+    available = serializers.BooleanField(read_only=True)
+    detail = serializers.CharField(read_only=True, allow_null=True)

@@ -24,3 +24,10 @@ class TelegramStatusThrottle(_ByAddress):
 
     scope = "telegram_status"
     rate = "90/min"
+
+
+class TelegramPhoneThrottle(_ByAddress):
+    """Phone login pushes a Telegram message; keep it rare per address."""
+
+    scope = "telegram_phone"
+    rate = "5/min"

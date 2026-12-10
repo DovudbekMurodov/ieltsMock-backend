@@ -3,6 +3,9 @@ import json
 import logging
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.core.files.base import ContentFile
 from django.http import HttpResponse, HttpResponseForbidden
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -12,14 +15,19 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from apps.accounts import avatars
+from apps.accounts.serializers import UserSerializer
 from apps.accounts.tokens import issue
 from apps.accounts.views import _access_response
 from apps.analytics import events
 from apps.analytics.tracking import record
+from apps.common.throttles import WriteThrottle
 
 from . import bot, services
 from .models import LoginRequest, TelegramAccount
-from .throttles import TelegramStartThrottle, TelegramStatusThrottle
+from .throttles import TelegramPhoneThrottle, TelegramStartThrottle, TelegramStatusThrottle
+
+Purpose = LoginRequest.Purpose
 
 logger = logging.getLogger(__name__)
 
@@ -45,57 +53,21 @@ def config(request):
     return Response({"enabled": bot.is_enabled()})
 
 
-@extend_schema(
-    operation_id="telegramStart",
-    summary="Start a Telegram sign-in (or link) request",
-    request=inline_serializer(
-        "TelegramStartRequest", {"purpose": serializers.ChoiceField(["login", "link"])}
-    ),
-    responses={201: dict, 503: dict},
-)
-@api_view(["POST"])
-@permission_classes([AllowAny])
-@throttle_classes([TelegramStartThrottle])
-def start(request):
-    if not bot.is_enabled():
-        return Response(DISABLED, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+class RegisterForm(serializers.Serializer):
+    # Optional: the site may send nothing and let onboarding ask, after the
+    # phone is verified. Telegram's own names are the fallback.
+    first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    email = serializers.EmailField(required=False, allow_blank=True)
 
-    purpose = request.data.get("purpose") or LoginRequest.Purpose.LOGIN
-    if purpose not in LoginRequest.Purpose.values:
-        return Response({"detail": "Unknown purpose."}, status=status.HTTP_400_BAD_REQUEST)
-    link_user = None
-    if purpose == LoginRequest.Purpose.LINK:
-        if not request.user.is_authenticated:
-            return Response(
-                {"detail": "Avval hisobingizga kiring."}, status=status.HTTP_401_UNAUTHORIZED
-            )
-        link_user = request.user
+    def validate_email(self, value):
+        value = (value or "").strip().lower()
+        if value and get_user_model().objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Bu email bilan akkaunt bor. «Kirish» orqali kiring.")
+        return value
 
-    try:
-        link_target = bot.bot_username()
-    except bot.TelegramError as exc:
-        logger.warning("Telegram start unavailable: %s", exc)
-        return Response(DISABLED, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
-    login_request, token, nonce = services.start_request(
-        purpose=purpose,
-        link_user=link_user,
-        ip=_client_ip(request),
-        user_agent=request.META.get("HTTP_USER_AGENT", ""),
-    )
-    start_param = f"{services.START_PREFIX}{token}"
-    response = Response(
-        {
-            "requestId": str(login_request.pk),
-            "purpose": purpose,
-            "botUsername": link_target,
-            "deepLink": f"https://t.me/{link_target}?start={start_param}",
-            "appLink": f"tg://resolve?domain={link_target}&start={start_param}",
-            "confirmCode": login_request.confirm_code,
-            "expiresAt": login_request.expires_at.isoformat(),
-        },
-        status=status.HTTP_201_CREATED,
-    )
+def _set_nonce(response, nonce):
     response.set_cookie(
         NONCE_COOKIE,
         nonce,
@@ -105,6 +77,135 @@ def start(request):
         samesite=settings.TELEGRAM_NONCE_COOKIE_SAMESITE,
         path=NONCE_COOKIE_PATH,
     )
+
+
+def _request_body(login_request):
+    return {
+        "requestId": str(login_request.pk),
+        "purpose": login_request.purpose,
+        "confirmCode": login_request.confirm_code,
+        "expiresAt": login_request.expires_at.isoformat(),
+    }
+
+
+@extend_schema(
+    operation_id="telegramStart",
+    summary="Start a Telegram request: login (deep link), register or link",
+    request=inline_serializer(
+        "TelegramStartRequest",
+        {
+            "purpose": serializers.ChoiceField(["login", "register", "link"]),
+            "first_name": serializers.CharField(required=False),
+            "last_name": serializers.CharField(required=False),
+            "email": serializers.EmailField(required=False),
+        },
+    ),
+    responses={201: dict, 400: dict, 503: dict},
+)
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([TelegramStartThrottle])
+def start(request):
+    if not bot.is_enabled():
+        return Response(DISABLED, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    purpose = request.data.get("purpose") or Purpose.LOGIN
+    if purpose not in (Purpose.LOGIN, Purpose.REGISTER, Purpose.LINK):
+        return Response({"detail": "Unknown purpose."}, status=status.HTTP_400_BAD_REQUEST)
+    link_user = None
+    data = {}
+    if purpose == Purpose.LINK:
+        if not request.user.is_authenticated:
+            return Response(
+                {"detail": "Avval hisobingizga kiring."}, status=status.HTTP_401_UNAUTHORIZED
+            )
+        link_user = request.user
+    if purpose == Purpose.REGISTER:
+        form = RegisterForm(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = {"form": dict(form.validated_data)}
+
+    try:
+        bot_name = bot.bot_username()
+    except bot.TelegramError as exc:
+        logger.warning("Telegram start unavailable: %s", exc)
+        return Response(DISABLED, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    login_request, token, nonce = services.start_request(
+        purpose=purpose,
+        link_user=link_user,
+        data=data,
+        ip=_client_ip(request),
+        user_agent=request.META.get("HTTP_USER_AGENT", ""),
+    )
+    param = services.start_param(purpose, token)
+    response = Response(
+        {
+            **_request_body(login_request),
+            "botUsername": bot_name,
+            "deepLink": f"https://t.me/{bot_name}?start={param}",
+            "appLink": f"tg://resolve?domain={bot_name}&start={param}",
+        },
+        status=status.HTTP_201_CREATED,
+    )
+    _set_nonce(response, nonce)
+    return response
+
+
+PHONE_LIMIT = 3  # prompts per number...
+PHONE_WINDOW = 10 * 60  # ...per ten minutes
+
+
+@extend_schema(
+    operation_id="telegramPhoneLogin",
+    summary="Log in by phone: the bot prompts the account's Telegram, if there is one",
+    request=inline_serializer("TelegramPhoneRequest", {"phone": serializers.CharField()}),
+    responses={201: dict, 400: dict, 429: dict, 503: dict},
+)
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([TelegramPhoneThrottle])
+def phone_login(request):
+    if not bot.is_enabled():
+        return Response(DISABLED, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    phone = services.normalize_phone(request.data.get("phone"))
+    if phone is None:
+        return Response(
+            {"detail": "Telefon raqamini to'liq kiriting, masalan +998 90 123 45 67."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # Per number as well as per address, so nobody can make one student's
+    # Telegram buzz endlessly from many addresses.
+    key = f"telegram:phone:{services.digest(phone)}"
+    cache.add(key, 0, PHONE_WINDOW)
+    try:
+        attempts = cache.incr(key)
+    except ValueError:
+        cache.set(key, 1, PHONE_WINDOW)
+        attempts = 1
+    if attempts > PHONE_LIMIT:
+        return Response(
+            {"detail": "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring."},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+    login_request, _token, nonce = services.start_request(
+        purpose=Purpose.PHONE,
+        phone=phone,
+        ip=_client_ip(request),
+        user_agent=request.META.get("HTTP_USER_AGENT", ""),
+    )
+    services.push_phone_prompt(login_request)
+    # Identical whether or not the number belongs to anyone.
+    response = Response(
+        {
+            **_request_body(login_request),
+            "detail": "Agar bu raqam ro'yxatdan o'tgan bo'lsa, Telegram'ga tasdiqlash yuborildi.",
+        },
+        status=status.HTTP_201_CREATED,
+    )
+    _set_nonce(response, nonce)
     return response
 
 
@@ -135,9 +236,13 @@ def request_status(request, request_id):
     consumed = services.consume(login_request.pk)
     if consumed is None:  # a parallel poll collected it first
         return Response({**body, "status": LoginRequest.Status.CONSUMED})
+    if consumed.status == LoginRequest.Status.DENIED:  # registration clashed
+        return Response({**body, "status": consumed.status, "reason": consumed.reason})
 
     user = consumed.user
-    if consumed.purpose == LoginRequest.Purpose.LINK:
+    if consumed.purpose == Purpose.REGISTER:
+        record(events.AUTH_SIGNUP, user=user, request=request)
+    if consumed.purpose == Purpose.LINK:
         response = Response({**body, "telegram": _link_state(user)})
     else:
         record(events.AUTH_LOGIN, user=user, request=request)
@@ -154,6 +259,7 @@ def _link_state(user):
         "linked": account is not None,
         "username": account.username if account else "",
         "firstName": account.first_name if account else "",
+        "phone": (account.phone or "") if account else "",
         "canUnlink": account is not None and services.can_unlink(user),
     }
 
@@ -177,14 +283,47 @@ def link(request):
     if request.method == "DELETE":
         if not services.can_unlink(user):
             return Response(
-                {
-                    "detail": "Avval email va parol o'rnating — aks holda hisobingizga "
-                    "kira olmay qolasiz."
-                },
+                {"detail": "Telegram — hisobingizga kirishning yagona yo'li, uni uzib bo'lmaydi."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         TelegramAccount.objects.filter(user=user).delete()
     return Response(_link_state(user))
+
+
+@extend_schema(
+    operation_id="useTelegramPhoto",
+    summary="Use the linked Telegram account's profile photo as the avatar",
+    request=None,
+    responses={200: UserSerializer, 400: dict, 404: dict, 503: dict},
+)
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+@throttle_classes([WriteThrottle])
+def photo(request):
+    user = request.user
+    account = TelegramAccount.objects.filter(user=user).first()
+    if account is None:
+        return Response({"detail": "Telegram ulanmagan."}, status=status.HTTP_400_BAD_REQUEST)
+    if not bot.is_enabled():
+        return Response(DISABLED, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    try:
+        data = bot.profile_photo(account.telegram_id, max_bytes=avatars.MAX_BYTES)
+    except bot.TelegramError as exc:
+        logger.warning("Telegram photo unavailable: %s", exc)
+        return Response(
+            {"detail": "Telegram bilan bog'lanib bo'lmadi. Keyinroq urinib ko'ring."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    if not data:
+        return Response(
+            {"detail": "Telegram'da profil rasmi topilmadi."}, status=status.HTTP_404_NOT_FOUND
+        )
+    try:
+        normalised = avatars.normalise(ContentFile(data, name="telegram.jpg"))
+    except avatars.AvatarRejected as rejected:
+        return Response({"detail": rejected.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
+    avatars.store(user, normalised)
+    return Response(UserSerializer(user, context={"request": request}).data)
 
 
 @csrf_exempt

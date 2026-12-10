@@ -13,4 +13,5 @@ urlpatterns = [
     path("verify/", views.verify, name="verify"),
     path("me/", views.me, name="me"),
     path("me/avatar/", views.avatar, name="avatar"),
+    path("username/", views.check_username, name="username"),
 ]

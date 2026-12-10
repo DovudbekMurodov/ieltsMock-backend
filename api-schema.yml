@@ -391,10 +391,97 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/auth/telegram/phone/:
+    post:
+      operationId: telegramPhoneLogin
+      summary: 'Log in by phone: the bot prompts the account''s Telegram, if there
+        is one'
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramPhoneRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TelegramPhoneRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TelegramPhoneRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/auth/telegram/photo/:
+    post:
+      operationId: useTelegramPhoto
+      summary: Use the linked Telegram account's profile photo as the avatar
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/auth/telegram/start/:
     post:
       operationId: telegramStart
-      summary: Start a Telegram sign-in (or link) request
+      summary: 'Start a Telegram request: login (deep link), register or link'
       tags:
       - auth
       requestBody:
@@ -414,6 +501,13 @@ paths:
       - {}
       responses:
         '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '400':
           content:
             application/json:
               schema:
@@ -457,6 +551,29 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/auth/username/:
+    get:
+      operationId: checkUsername
+      summary: Is a username free?
+      parameters:
+      - in: query
+        name: username
+        schema:
+          type: string
+          minLength: 1
+        required: true
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsernameCheck'
           description: ''
   /api/v1/auth/verify/:
     post:
@@ -960,6 +1077,22 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/track/days/:
+    get:
+      operationId: trackDays
+      summary: Results per day (manual and PrepPath, by skill) for a calendar
+      tags:
+      - track
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/track/entries/:
     get:
       operationId: listTrackEntries
@@ -1088,7 +1221,8 @@ paths:
   /api/v1/track/summary/:
     get:
       operationId: trackSummary
-      summary: Per-skill averages for the last 7 and 30 days, and the recent trend
+      summary: Per-skill averages for the last 7 and 30 days and the recent trend,
+        counting both typed-in results and PrepPath tests
       tags:
       - track
       security:
@@ -2071,17 +2205,35 @@ components:
     PatchedUserRequest:
       type: object
       properties:
+        username:
+          type: string
+          nullable: true
+          maxLength: 20
         first_name:
           type: string
           maxLength: 150
         last_name:
           type: string
           maxLength: 150
+        birth_year:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
         target_band:
           type: string
           format: decimal
           pattern: ^-?\d{0,1}(?:\.\d{0,1})?$
           nullable: true
+        current_band:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,1})?$
+          nullable: true
+        test_type:
+          oneOf:
+          - $ref: '#/components/schemas/TestTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         exam_date:
           type: string
           format: date
@@ -2136,10 +2288,12 @@ components:
     PurposeEnum:
       enum:
       - login
+      - register
       - link
       type: string
       description: |-
         * `login` - login
+        * `register` - register
         * `link` - link
     RateRequest:
       type: object
@@ -2267,13 +2421,39 @@ components:
           type: boolean
       required:
       - enabled
+    TelegramPhoneRequestRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          minLength: 1
+      required:
+      - phone
     TelegramStartRequestRequest:
       type: object
       properties:
         purpose:
           $ref: '#/components/schemas/PurposeEnum'
+        first_name:
+          type: string
+          minLength: 1
+        last_name:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+          minLength: 1
       required:
       - purpose
+    TestTypeEnum:
+      enum:
+      - academic
+      - general
+      type: string
+      description: |-
+        * `academic` - Academic
+        * `general` - General Training
     TokenValidity:
       type: object
       properties:
@@ -2293,6 +2473,10 @@ components:
           readOnly: true
           nullable: true
           title: Email address
+        username:
+          type: string
+          nullable: true
+          maxLength: 20
         first_name:
           type: string
           maxLength: 150
@@ -2304,11 +2488,29 @@ components:
           format: uri
           nullable: true
           readOnly: true
+        phone:
+          type: string
+          nullable: true
+          readOnly: true
+        birth_year:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
         target_band:
           type: string
           format: decimal
           pattern: ^-?\d{0,1}(?:\.\d{0,1})?$
           nullable: true
+        current_band:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,1})?$
+          nullable: true
+        test_type:
+          oneOf:
+          - $ref: '#/components/schemas/TestTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         exam_date:
           type: string
           format: date
@@ -2336,6 +2538,9 @@ components:
           additionalProperties: {}
           nullable: true
           readOnly: true
+        needs_onboarding:
+          type: boolean
+          readOnly: true
       required:
       - avatar
       - course
@@ -2343,6 +2548,24 @@ components:
       - email
       - id
       - is_staff
+      - needs_onboarding
+      - phone
+    UsernameCheck:
+      type: object
+      properties:
+        username:
+          type: string
+        available:
+          type: boolean
+          readOnly: true
+        detail:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - available
+      - detail
+      - username
     VerifyRequestRequest:
       type: object
       properties:

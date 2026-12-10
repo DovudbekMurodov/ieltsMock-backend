@@ -1,5 +1,4 @@
 from django.conf import settings
-from django.core.files.storage import default_storage
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import status
 from rest_framework.decorators import (
@@ -11,6 +10,7 @@ from rest_framework.decorators import (
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
@@ -18,7 +18,7 @@ from apps.analytics import events
 from apps.analytics.tracking import record
 from apps.common.throttles import AuthThrottle, WriteThrottle
 
-from .avatars import AvatarRejected, normalise
+from .avatars import AvatarRejected, normalise, store
 from .serializers import (
     AuthSessionSerializer,
     DetailSerializer,
@@ -26,8 +26,10 @@ from .serializers import (
     RegisterSerializer,
     RevokedCountSerializer,
     TokenValiditySerializer,
+    UsernameCheckSerializer,
     UserSerializer,
     VerifyRequestSerializer,
+    username_problem,
 )
 from .tokens import (
     TokenReuseDetected,
@@ -230,16 +232,7 @@ def avatar(request):
     except AvatarRejected as rejected:
         return Response({"detail": rejected.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Storage appends a random suffix when a name is taken, which would turn
-    # content-addressing into one copy per upload. Reusing the existing blob is
-    # what actually makes the dedupe true.
-    target = f"avatars/{normalised.name}"
-    if default_storage.exists(target):
-        user.avatar.name = target
-        user.save(update_fields=["avatar"])
-    else:
-        user.avatar.save(normalised.name, normalised, save=True)
-
+    store(user, normalised)
     return Response(UserSerializer(user, context={"request": request}).data)
 
 
@@ -258,3 +251,29 @@ def verify(request):
     except TokenError:
         return Response({"valid": False}, status=status.HTTP_401_UNAUTHORIZED)
     return Response({"valid": True})
+
+
+class UsernameCheckThrottle(SimpleRateThrottle):
+    """Public, so per address: enough to check as someone types, no more."""
+
+    scope = "username_check"
+    rate = "30/min"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
+@extend_schema(
+    operation_id="checkUsername",
+    summary="Is a username free?",
+    parameters=[UsernameCheckSerializer],
+    responses={200: UsernameCheckSerializer},
+)
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@throttle_classes([UsernameCheckThrottle])
+def check_username(request):
+    value = (request.query_params.get("username") or "").strip().lower().lstrip("@")
+    user = request.user if request.user.is_authenticated else None
+    problem = username_problem(value, user)
+    return Response({"username": value, "available": problem is None, "detail": problem})

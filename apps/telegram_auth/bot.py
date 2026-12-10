@@ -71,6 +71,36 @@ def safe_call(method: str, payload: dict | None = None):
         return None
 
 
+def profile_photo(telegram_id: int, *, max_bytes: int, max_side: int = 640) -> bytes | None:
+    """The user's current Telegram profile photo, or None if there is none.
+
+    Picks the largest size no wider than ``max_side`` (the avatar is cut to
+    512px anyway). The download URL carries the token, so it is never logged.
+    """
+    photos = call("getUserProfilePhotos", {"user_id": telegram_id, "limit": 1})
+    if not photos or not photos.get("photos"):
+        return None
+    sizes = sorted(photos["photos"][0], key=lambda size: size.get("width", 0))
+    fitting = [size for size in sizes if size.get("width", 0) <= max_side] or sizes[:1]
+    chosen = fitting[-1]
+    if chosen.get("file_size") and chosen["file_size"] > max_bytes:
+        return None
+
+    file = call("getFile", {"file_id": chosen["file_id"]})
+    path = (file or {}).get("file_path")
+    if not path:
+        return None
+    url = f"{API_ROOT}/file/bot{settings.TELEGRAM_BOT_TOKEN}/{path}"
+    try:
+        with urllib.request.urlopen(url, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
+            data = response.read(max_bytes + 1)
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise TelegramError(f"getFile download: {type(exc).__name__}") from None
+    if len(data) > max_bytes:
+        return None
+    return data
+
+
 def bot_username() -> str:
     """The bot's @username, from settings or getMe (cached for a day)."""
     if settings.TELEGRAM_BOT_USERNAME:
