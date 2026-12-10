@@ -242,6 +242,19 @@ def snapshot(instance):
     return {f.attname: f.value_from_object(instance) for f in _fields(type(instance))}
 
 
+def _is_folder(model):
+    return model._meta.label == "content.Pack"
+
+
+def _folder_title(pk):
+    if pk is None:
+        return None
+    from apps.content.models import Pack
+
+    title = Pack.objects.filter(pk=pk).values_list("title", flat=True).first()
+    return f"{title} (#{pk})" if title else f"#{pk}"
+
+
 def diff(model, before, after):
     changes = {}
     for f in _fields(model):
@@ -254,6 +267,9 @@ def diff(model, before, after):
             old, new = old or None, new or None
         if old == new:
             continue
+        if f.is_relation and f.related_model is not None and _is_folder(f.related_model):
+            # "Pack 1 → Pack 2" reads better in the log than two ids.
+            old, new = _folder_title(old), _folder_title(new)
         if is_secret(f.name):
             changes[f.name] = ["•••", "changed"]
         else:

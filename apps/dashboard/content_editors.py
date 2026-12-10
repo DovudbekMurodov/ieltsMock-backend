@@ -27,6 +27,7 @@ from apps.writing.models import WritingModelAnswer, WritingTask
 
 from .access import staff_required
 from .editor import saved
+from .folder_views import item_home, requested_folder
 from .forms import (
     BulkWordForm,
     SpeakingCueCardForm,
@@ -185,18 +186,29 @@ def word_bulk_import(request, slug):
 
 @staff_required
 def writing_create(request):
+    folder = requested_folder(request, ("writing",))
     if request.method == "POST":
         form = WritingTaskForm(request.POST, request.FILES)
         if form.is_valid():
             task = form.save()
             return redirect("dashboard:writing-edit", slug=task.slug)
     else:
-        form = WritingTaskForm(initial={"status": PublishStatus.DRAFT, "task_number": 2})
+        form = WritingTaskForm(
+            initial={
+                "status": PublishStatus.DRAFT,
+                "task_number": 2,
+                "pack": folder.pk if folder else None,
+            }
+        )
     return render(
         request,
         "dashboard/simple_form.html",
         page_context(
-            request, form=form, heading="New writing task", cancel_url="dashboard:writing-list"
+            request,
+            form=form,
+            heading="New writing task",
+            folder=folder,
+            cancel_href=item_home("writing", folder.pk if folder else None),
         ),
     )
 
@@ -211,6 +223,8 @@ def writing_edit(request, slug):
             request,
             task=task,
             form=WritingTaskForm(instance=task),
+            back_url=item_home("writing", task.pack_id),
+            back_label=task.pack.title if task.pack_id else "Writing",
             answers=[
                 (answer, WritingModelAnswerForm(instance=answer, prefix=f"a{answer.pk}"))
                 for answer in task.model_answers.order_by("order")
@@ -285,6 +299,7 @@ def _speaking_slots(topic):
 
 @staff_required
 def speaking_create(request):
+    folder = requested_folder(request, ("speaking",))
     if request.method == "POST":
         form = SpeakingTopicForm(request.POST)
         if form.is_valid():
@@ -292,12 +307,18 @@ def speaking_create(request):
             SpeakingCueCard.objects.create(topic=topic, title=f"Describe {topic.title.lower()}.")
             return redirect("dashboard:speaking-edit", slug=topic.slug)
     else:
-        form = SpeakingTopicForm(initial={"status": PublishStatus.DRAFT})
+        form = SpeakingTopicForm(
+            initial={"status": PublishStatus.DRAFT, "pack": folder.pk if folder else None}
+        )
     return render(
         request,
         "dashboard/simple_form.html",
         page_context(
-            request, form=form, heading="New speaking topic", cancel_url="dashboard:speaking-list"
+            request,
+            form=form,
+            heading="New speaking topic",
+            folder=folder,
+            cancel_href=item_home("speaking", folder.pk if folder else None),
         ),
     )
 
@@ -315,6 +336,8 @@ def speaking_edit(request, slug):
             request,
             topic=topic,
             form=SpeakingTopicForm(instance=topic),
+            back_url=item_home("speaking", topic.pack_id),
+            back_label=topic.pack.title if topic.pack_id else "Speaking",
             cue_form=SpeakingCueCardForm(instance=cue),
             slots=_speaking_slots(topic),
         ),

@@ -4,7 +4,7 @@
 
 {% block title %}{{ test.title }}{% endblock %}
 {% block eyebrow %}
-  <a href="{% url 'dashboard:test-list' %}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}All tests</a>
+  <a href="{{ back_url }}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}{{ back_label }}</a>
 {% endblock %}
 {% block heading %}{{ test.title }}{% endblock %}
 {% block subheading %}
@@ -65,7 +65,7 @@
     <form hx-post="{% url 'dashboard:hx-test-meta' test.pk %}"
           hx-trigger="change, keyup changed delay:600ms"
           class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <input type="hidden" name="version" value="{{ test.version }}">
+      <input type="hidden" name="version" value="{{ test.version }}" @test-version.window="$el.value = $event.detail.value">
       {% for field in form %}
         <div>
           <label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>

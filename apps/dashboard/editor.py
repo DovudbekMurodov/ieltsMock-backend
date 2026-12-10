@@ -46,6 +46,7 @@ from apps.content.publishing import build_block, publish_test
 
 from . import audit
 from .access import staff_required
+from .folder_views import item_home, requested_folder
 from .forms import (
     AnswerKeyForm,
     OptionForm,
@@ -149,6 +150,13 @@ def _part_numbers(shape):
 
 @staff_required
 def test_create(request):
+    folder = requested_folder(request, (Skill.READING, Skill.LISTENING))
+    skill = request.GET.get("skill")
+    if folder is not None:
+        skill = folder.skill
+    elif skill not in (Skill.READING, Skill.LISTENING):
+        skill = Skill.READING
+
     if request.method == "POST":
         form = TestForm(request.POST)
         if form.is_valid():
@@ -161,9 +169,18 @@ def test_create(request):
                 Section.objects.create(test=test, order=order, title=f"Part {number}")
             return redirect("dashboard:test-edit", pk=test.pk)
     else:
-        form = TestForm(initial={"skill": request.GET.get("skill", Skill.READING)})
+        form = TestForm(initial={"skill": skill, "pack": folder.pk if folder else None})
 
-    return render(request, "dashboard/test_form.html", page_context(request, form=form))
+    return render(
+        request,
+        "dashboard/test_form.html",
+        page_context(
+            request,
+            form=form,
+            folder=folder,
+            cancel_url=item_home(skill, folder.pk if folder else None),
+        ),
+    )
 
 
 @staff_required
@@ -185,6 +202,8 @@ def test_edit(request, pk):
             request,
             test=test,
             form=TestForm(instance=test),
+            back_url=item_home(test.skill, test.pack_id),
+            back_label=test.pack.title if test.pack_id else "All tests",
             question_types=QuestionType.choices,
             is_listening=is_listening,
             audio_assets=AudioAsset.objects.order_by("-created_at"),
@@ -278,7 +297,9 @@ def test_meta_save(request, pk):
     test = form.save(commit=False)
     test.version += 1
     test.save()
-    return saved()
+    # The page keeps editing after a save, so it needs the new version or its
+    # next save is turned away as stale.
+    return saved(json.dumps({"saved": None, "test-version": {"value": test.version}}))
 
 
 @staff_required
