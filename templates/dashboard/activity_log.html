@@ -1,0 +1,68 @@
+{% extends "dashboard/base.html" %}
+{% load icons %}
+{% block title %}Faoliyat log{% endblock %}
+{% block heading %}Faoliyat log{% endblock %}
+{% block subheading %}<p class="text-gray-500">Every change staff made in the dashboard and staff API: who, when, what, and the field-level diff. Student activity is not logged. Entries cannot be edited or deleted.</p>{% endblock %}
+
+{% block content %}
+<form method="get" class="card mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7" aria-label="Filter the log">
+  <label class="xl:col-span-2">
+    <span class="label">Search</span>
+    <span class="relative block">
+      <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400">{% icon "search" size=14 %}</span>
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Object, email, detail…" class="input !pl-8">
+    </span>
+  </label>
+  <label>
+    <span class="label">Staff member</span>
+    <select name="actor" class="input">
+      <option value="">Everyone</option>
+      {% for person in staff %}<option value="{{ person.pk }}" {% if filters.actor == person.pk|stringformat:"s" %}selected{% endif %}>{{ person.email|default:person }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>
+    <span class="label">Action</span>
+    <select name="action" class="input">
+      <option value="">Any</option>
+      {% for value, name in actions %}<option value="{{ value }}" {% if filters.action == value %}selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>
+    <span class="label">Section</span>
+    <select name="section" class="input">
+      <option value="">All</option>
+      {% for value, name in sections %}<option value="{{ value }}" {% if filters.section == value %}selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>
+    <span class="label">Object type</span>
+    <select name="type" class="input">
+      <option value="">Any</option>
+      {% for value, name in object_types %}<option value="{{ value }}" {% if filters.type == value %}selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <div class="flex items-end gap-2 sm:col-span-2 lg:col-span-4 xl:col-span-7">
+    <label><span class="label">From</span><input type="date" name="start" value="{{ filters.start }}" class="input !w-auto"></label>
+    <label><span class="label">To</span><input type="date" name="end" value="{{ filters.end }}" class="input !w-auto"></label>
+    <button class="btn-primary btn-md">Filter</button>
+    {% if querystring %}<a href="{% url 'dashboard:activity-log' %}" class="btn-secondary btn-md">Clear</a>{% endif %}
+    <span class="ml-auto self-center text-sm text-gray-500">{{ page.paginator.count }} entr{{ page.paginator.count|pluralize:"y,ies" }}</span>
+  </div>
+</form>
+
+<div class="card overflow-hidden">
+  {% for event in page.object_list %}
+    {% include "dashboard/partials/activity_row.html" with compact=False %}
+  {% empty %}
+    <p class="px-4 py-12 text-center text-gray-400">No entries match.</p>
+  {% endfor %}
+</div>
+
+{% if page.paginator.num_pages > 1 %}
+<nav class="mt-4 flex items-center justify-between text-sm" aria-label="Pages">
+  {% if page.has_previous %}<a class="btn-secondary btn-sm inline-flex items-center gap-1" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page.previous_page_number }}">{% icon "arrow-left" size=14 %}Newer</a>{% else %}<span></span>{% endif %}
+  <span class="text-gray-500">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn-secondary btn-sm inline-flex items-center gap-1" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page.next_page_number }}">Older{% icon "arrow-right" size=14 %}</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

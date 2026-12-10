@@ -1,5 +1,5 @@
 {% extends "dashboard/base.html" %}
-{% load icons %}
+{% load icons audit_tags %}
 {% block title %}{{ topic.title }}{% endblock %}
 {% block eyebrow %}
   <a href="{{ back_url }}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}{{ back_label }}</a>
@@ -53,4 +53,5 @@
     {% endfor %}
   </div>
 </div>
+{% history topic %}
 {% endblock %}

@@ -5,7 +5,7 @@ from apps.courses import dashboard_views as cv
 from . import analytics_views as an
 from . import audio_views as av
 from . import content_editors as ce
-from . import editor, export_views, views
+from . import editor, export_views, log_views, views
 from . import folder_views as fv
 from . import grading_views as gv
 from . import staff_views as sv
@@ -14,6 +14,7 @@ app_name = "dashboard"
 
 urlpatterns = [
     path("login/", views.login, name="login"),
+    path("activity/", log_views.activity_log, name="activity-log"),
     path("logout/", views.logout, name="logout"),
     path("", views.overview, name="overview"),
     path("tests/", views.test_list, name="test-list"),

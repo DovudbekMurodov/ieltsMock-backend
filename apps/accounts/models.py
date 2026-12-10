@@ -117,6 +117,7 @@ class DashboardSection(models.TextChoices):
     ANALYTICS = "analytics", _("Analytics")
     STAFF = "staff", _("Staff management")
     SETTINGS = "settings", _("Settings")
+    LOG = "log", _("Activity log")
 
 
 class StaffAccess(models.Model):
@@ -139,33 +140,93 @@ class StaffAccess(models.Model):
 
 class StaffAuditAction(models.TextChoices):
     CREATED = "created", _("Created")
+    UPDATED = "updated", _("Updated")
+    DELETED = "deleted", _("Deleted")
+    PUBLISHED = "published", _("Published")
+    UNPUBLISHED = "unpublished", _("Unpublished")
+    PERMISSION = "permission", _("Access changed")
+    BULK = "bulk", _("Bulk change")
+    IMPORTED = "imported", _("Imported")
+    REORDERED = "reordered", _("Reordered")
     PROFILE = "profile", _("Profile changed")
     ROLE = "role", _("Role changed")
     SECTIONS = "sections", _("Sections changed")
     PASSWORD = "password", _("Password changed")
     ACTIVATED = "activated", _("Activated")
     DEACTIVATED = "deactivated", _("Deactivated")
-    DELETED = "deleted", _("Deleted")
+    LOGIN = "login", _("Signed in")
+    LOGOUT = "logout", _("Signed out")
+    LOGIN_FAILED = "login_failed", _("Failed sign-in")
+
+
+class AppendOnly(Exception):
+    """The activity log is never edited or deleted from the application."""
+
+
+class AuditQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        # The one write allowed: on_delete=SET_NULL when an account is deleted.
+        nulling = set(kwargs) <= {"actor", "target"} and all(v is None for v in kwargs.values())
+        if kwargs and nulling:
+            return super().update(**kwargs)
+        raise AppendOnly("Activity log entries cannot be changed.")
+
+    def delete(self):
+        raise AppendOnly("Activity log entries cannot be deleted.")
 
 
 class StaffAuditEvent(models.Model):
-    """Who changed what on a staff account. Never holds a password."""
+    """One staff action: who did what to which object, with a field diff.
+
+    Written by apps.dashboard.audit (model signals buffered per request) and
+    never by students. Append-only: rows are not updated or deleted from the
+    application; actor/target fall back to NULL if those accounts go, and the
+    copied emails keep the trail readable. Never holds a password or secret.
+    """
 
     # Emails are copied so the trail survives either account being deleted.
     actor = models.ForeignKey(
         "accounts.User", null=True, on_delete=models.SET_NULL, related_name="+"
     )
     actor_email = models.CharField(max_length=254, blank=True)
+    # Snapshot: admins never see super admins' entries, even after a demotion.
+    actor_super = models.BooleanField(default=False)
+    # Set when the object is a user account (staff or student).
     target = models.ForeignKey(
         "accounts.User", null=True, on_delete=models.SET_NULL, related_name="staff_audit"
     )
     target_email = models.CharField(max_length=254, blank=True)
     action = models.CharField(max_length=16, choices=StaffAuditAction.choices)
+    section = models.CharField(max_length=16, blank=True)
+    # "app_label.model" and pk of the object; label is copied for deleted rows.
+    object_type = models.CharField(max_length=64, blank=True)
+    object_id = models.CharField(max_length=64, blank=True)
+    object_label = models.CharField(max_length=200, blank=True)
     detail = models.CharField(max_length=300, blank=True)
+    # {"fields": {name: [before, after]}, "children": {label: {"added": n, ...}}}
+    changes = models.JSONField(default=dict, blank=True)
+    count = models.PositiveIntegerField(null=True, blank=True)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=300, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    objects = AuditQuerySet.as_manager()
 
     class Meta:
         ordering = ["-created_at", "-pk"]
+        indexes = [
+            models.Index(fields=["actor", "-created_at"], name="audit_actor_time"),
+            models.Index(fields=["object_type", "object_id"], name="audit_object"),
+        ]
 
     def __str__(self):
-        return f"{self.actor_email or 'system'} {self.action} {self.target_email}"
+        who = self.actor_email or "system"
+        return f"{who} {self.action} {self.object_label or self.target_email}"
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None and not self._state.adding:
+            raise AppendOnly("Activity log entries cannot be changed.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnly("Activity log entries cannot be deleted.")

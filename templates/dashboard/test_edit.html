@@ -1,5 +1,5 @@
 {% extends "dashboard/base.html" %}
-{% load icons %}
+{% load icons audit_tags %}
 {% load static %}
 
 {% block title %}{{ test.title }}{% endblock %}
@@ -138,6 +138,7 @@
     </div>
   {% endfor %}
 </div>
+{% history test %}
 {% endblock %}
 
 {% block scripts %}

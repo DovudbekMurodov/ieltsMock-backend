@@ -1,5 +1,5 @@
 {% extends "dashboard/base.html" %}
-{% load icons folder_tags %}
+{% load icons folder_tags audit_tags %}
 {% block title %}{% if folder %}{{ folder.title }}{% else %}Papkasiz{% endif %} · {{ meta.label }}{% endblock %}
 {% block eyebrow %}
   <a href="{% url meta.list %}" class="inline-flex items-center gap-1 text-xs font-semibold text-gray-400 hover:text-coral-600 mb-1">{% icon "arrow-left" size=13 %} {{ meta.title }}</a>
@@ -109,4 +109,5 @@
   </aside>
   {% endif %}
 </div>
+{% history folder %}
 {% endblock %}

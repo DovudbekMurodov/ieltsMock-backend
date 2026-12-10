@@ -1,0 +1,52 @@
+{% load icons audit_tags %}
+{# One log entry; the diff opens in place. Needs: event, compact (bool). #}
+{% sign_in_actions as sign_in_actions %}
+<details class="group border-b border-gray-100 last:border-0">
+  <summary class="flex cursor-pointer list-none items-start gap-3 px-4 py-3 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
+    <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg {{ event.action|action_tone }}">{% icon event.action|action_icon size=14 %}</span>
+    <span class="min-w-0 flex-1">
+      <span class="block text-sm text-gray-800">
+        {% if not compact %}<b class="font-semibold">{{ event.actor_email|default:"system" }}</b>{% if event.actor_super %} <span class="text-coral-600" title="Super admin">{% icon "shield" size=11 %}</span>{% endif %} · {% endif %}
+        <span class="font-medium">{{ event.get_action_display }}</span>
+        {% if not compact and event.object_label and event.action not in sign_in_actions %}
+          ·
+          {% if event.link %}<a href="{{ event.link }}" class="font-semibold text-gray-900 hover:text-coral-600" onclick="event.stopPropagation()">{{ event.object_label }}</a>{% else %}<span class="font-semibold text-gray-900">{{ event.object_label }}</span>{% endif %}
+          <span class="text-xs text-gray-400">{{ event.object_type|type_name }}</span>
+        {% endif %}
+        {% if event.count is not None %}<span class="badge ml-1 bg-gray-50 text-gray-600 border border-gray-200">{{ event.count }} ta</span>{% endif %}
+      </span>
+      {% if event.detail %}<span class="block truncate text-xs text-gray-500">{{ event.detail }}</span>{% endif %}
+      {% if compact %}<span class="block text-xs text-gray-400">{{ event.actor_email|default:"system" }}</span>{% endif %}
+    </span>
+    <span class="shrink-0 text-right text-xs text-gray-400">
+      <span class="block" title="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"j M, H:i" }}</span>
+      {% if event.changes %}<span class="inline-flex items-center gap-0.5 text-coral-600">diff {% icon "chevron-down" size=12 class="transition group-open:rotate-180" %}</span>{% endif %}
+    </span>
+  </summary>
+  <div class="space-y-3 bg-gray-50/60 px-4 pb-4 pt-1 text-xs">
+    {% with fields=event.changes.fields children=event.changes.children %}
+      {% if fields %}
+        <table class="w-full table-fixed">
+          <thead><tr class="text-left text-gray-400"><th class="w-1/4 py-1 font-semibold">Field</th><th class="py-1 font-semibold">Before</th><th class="py-1 font-semibold">After</th></tr></thead>
+          <tbody>
+            {% for name, pair in fields.items %}
+              <tr class="align-top">
+                <td class="py-1 pr-2 font-medium text-gray-700 break-words">{{ name }}</td>
+                <td class="py-1 pr-2 break-words text-red-700">{% if pair.0 is None or pair.0 == "" %}<span class="text-gray-400">—</span>{% else %}<span class="rounded bg-red-50 px-1">{{ pair.0 }}</span>{% endif %}</td>
+                <td class="py-1 break-words text-green-800">{% if pair.1 is None or pair.1 == "" %}<span class="text-gray-400">—</span>{% else %}<span class="rounded bg-green-50 px-1">{{ pair.1 }}</span>{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+      {% if children %}
+        <div class="flex flex-wrap gap-1.5">
+          {% for name, counts in children.items %}
+            <span class="badge bg-white border border-gray-200 text-gray-600">{{ name }}:{% if counts.added %} <span class="text-green-700">+{{ counts.added }}</span>{% endif %}{% if counts.changed %} <span class="text-amber-700">~{{ counts.changed }}</span>{% endif %}{% if counts.removed %} <span class="text-red-700">−{{ counts.removed }}</span>{% endif %}</span>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    <p class="text-gray-400">{% if event.ip %}IP {{ event.ip }} · {% endif %}{{ event.user_agent|truncatechars:90|default:"no user agent" }}</p>
+  </div>
+</details>
