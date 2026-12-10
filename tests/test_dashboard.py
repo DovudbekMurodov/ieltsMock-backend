@@ -493,3 +493,14 @@ def test_folded_pages_are_reachable_as_tabs(staff_client):
 def test_sidebar_hides_zero_counts(staff_client):
     html = staff_client.get(reverse("dashboard:overview")).content.decode()
     assert 'class="nav-count"' not in html
+
+
+@pytest.mark.django_db
+def test_login_and_dashboard_pages_link_the_brand_favicon(client, staff):
+    login = client.get(reverse("dashboard:login")).content.decode()
+    assert "brand/favicon.svg" in login
+    assert "brand/apple-touch-icon.png" in login
+
+    client.force_login(staff)
+    home = client.get(reverse("dashboard:overview")).content.decode()
+    assert "brand/favicon.svg" in home
