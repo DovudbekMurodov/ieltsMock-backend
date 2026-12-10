@@ -5,8 +5,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.common.listcache import cached_list, fingerprint
-from apps.common.middleware import cache_public
 from apps.common.models import PublishStatus
+from apps.content.access import cache_for_viewer, visible_payloads, visible_q
 from apps.content.models import Pack
 
 from .models import SpeakingTopic
@@ -29,9 +29,11 @@ def _build_list():
     return [build_topic_payload(t) for t in topics]
 
 
-@extend_schema(operation_id="listSpeakingTopics",
+@extend_schema(
+    operation_id="listSpeakingTopics",
     summary="List published speaking topics",
-    responses={200: dict},)
+    responses={200: dict},
+)
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def topic_list(request):
@@ -40,16 +42,22 @@ def topic_list(request):
         fingerprint(_published(), SpeakingTopic.objects.all(), Pack.objects.all()),
         _build_list,
     )
+    results = visible_payloads(results, request.user)
     response = Response({"count": len(results), "results": results})
-    return cache_public(response, max_age=MAX_AGE)
+    return cache_for_viewer(response, request, max_age=MAX_AGE)
 
 
-@extend_schema(operation_id="getSpeakingTopic",
+@extend_schema(
+    operation_id="getSpeakingTopic",
     summary="Fetch one speaking topic",
-    responses={200: dict},)
+    responses={200: dict},
+)
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def topic_detail(request, slug):
-    topic = get_object_or_404(_published().prefetch_related("items", "cue_card"), slug=slug)
+    topic = get_object_or_404(
+        _published().filter(visible_q(request.user)).prefetch_related("items", "cue_card"),
+        slug=slug,
+    )
     response = Response(build_topic_payload(topic))
-    return cache_public(response, max_age=MAX_AGE)
+    return cache_for_viewer(response, request, max_age=MAX_AGE)

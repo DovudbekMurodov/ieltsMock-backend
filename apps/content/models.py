@@ -72,11 +72,59 @@ class Pack(TimeStampedModel):
     description = models.CharField(max_length=255, blank=True)
     order = models.PositiveIntegerField(default=0, help_text="Lower comes first in the pack list.")
 
+    # Packs are the folders staff organise content into. Public by default;
+    # a private one is seen only by the users granted access, and by staff.
+    # The rules live in apps/content/access.py.
+    class Visibility(models.TextChoices):
+        PUBLIC = "public", "Ommaviy"
+        PRIVATE = "private", "Yopiq"
+
+    visibility = models.CharField(
+        max_length=16, choices=Visibility.choices, default=Visibility.PUBLIC, db_index=True
+    )
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        through="content.PackAccess",
+        through_fields=("pack", "user"),
+        related_name="content_packs",
+        blank=True,
+    )
+
     class Meta:
         ordering = ("skill", "order", "title")
 
     def __str__(self):
         return f"{self.get_skill_display()} / {self.title}"
+
+    @property
+    def is_private(self) -> bool:
+        return self.visibility == self.Visibility.PRIVATE
+
+
+class PackAccess(models.Model):
+    """One user allowed into one private pack."""
+
+    pack = models.ForeignKey(Pack, on_delete=models.CASCADE, related_name="access")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="pack_access"
+    )
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("pack", "created_at")
+        constraints = [
+            models.UniqueConstraint(fields=["pack", "user"], name="unique_pack_access")
+        ]
+
+    def __str__(self):
+        return f"{self.pack} / {self.user}"
 
 
 class PackMember(models.Model):
