@@ -1,100 +1,293 @@
 {% extends "dashboard/base.html" %}
-{% load charts %}
+{% load charts icons %}
 {% block title %}Analytics{% endblock %}
 {% block heading %}Analytics{% endblock %}
-{% block subheading %}<p class="text-gray-500">Who is using the platform, and what they do with it.</p>{% endblock %}
+{% block subheading %}
+  <p class="text-gray-500">
+    {{ period.start|date:"j M Y" }} – {{ period.end|date:"j M Y" }} · {{ period.days }} day{{ period.days|pluralize }}.
+    Activity = a test started, a vocabulary card answered or a track entry. Staff are left out.
+  </p>
+{% endblock %}
 
 {% block actions %}
-  <a href="?days=7" class="pill {% if days == 7 %}pill--active{% endif %}">7d</a>
-  <a href="?days=30" class="pill {% if days == 30 %}pill--active{% endif %}">30d</a>
-  <a href="?days=90" class="pill {% if days == 90 %}pill--active{% endif %}">90d</a>
+  <div class="flex flex-wrap items-center gap-2">
+    {% for d in presets %}
+      <a href="?days={{ d }}" class="pill !py-1.5 {% if period.preset == d %}pill--active{% endif %}">{{ d }}d</a>
+    {% endfor %}
+    <form method="get" class="flex items-center gap-1.5" aria-label="Custom range">
+      <input type="date" name="start" value="{{ period.start|date:'Y-m-d' }}" class="input !w-auto !py-1.5 text-xs" aria-label="From">
+      <span class="text-gray-400">–</span>
+      <input type="date" name="end" value="{{ period.end|date:'Y-m-d' }}" class="input !w-auto !py-1.5 text-xs" aria-label="To">
+      <button class="btn-secondary btn-sm">Apply</button>
+    </form>
+  </div>
 {% endblock %}
 
 {% block content %}
-{% if not has_rollups %}
-  <div class="card p-4 mb-6 border-amber-200 bg-amber-50 text-xs text-amber-800">
-    No rollups yet. Historical charts stay empty until
-    <code class="font-mono">manage.py rollup_metrics --since=YYYY-MM-DD</code> has run —
-    it is idempotent, so backfilling is safe.
-  </div>
-{% endif %}
-
-<div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-  {% include "dashboard/partials/stat.html" with label="Events today" value=today.events sub="live, not rolled up" %}
-  {% include "dashboard/partials/stat.html" with label="Tests started" value=today.starts sub="today" %}
-  {% include "dashboard/partials/stat.html" with label="Submitted" value=today.submissions sub="today" %}
-  {% include "dashboard/partials/stat.html" with label="Sign-ups" value=today.signups sub="today" %}
-  {% include "dashboard/partials/stat.html" with label="People" value=today.people sub="active today" %}
-</div>
-
-<div class="grid lg:grid-cols-2 gap-4 mb-6">
-  <div class="card p-6">
-    <p class="label">Attempts submitted</p>
-    {% bar_chart submissions height=130 label="Attempts submitted per day" %}
-  </div>
-  <div class="card p-6">
-    <p class="label">Active learners</p>
-    {% bar_chart active_users height=130 label="Active learners per day" %}
-  </div>
-  <div class="card p-6">
-    <p class="label">Reading</p>
-    {% bar_chart reading height=100 label="Reading attempts" %}
-  </div>
-  <div class="card p-6">
-    <p class="label">Listening</p>
-    {% bar_chart listening height=100 label="Listening attempts" %}
-  </div>
-</div>
-
-<div class="grid lg:grid-cols-3 gap-4">
-  <div class="card p-6">
-    <p class="label">Most used tests</p>
-    <div class="divide-y divide-gray-100">
-      {% for row in top_tests %}
-        <a href="{% url 'dashboard:test-analytics' row.test__slug %}"
-           class="flex items-center justify-between py-2.5 text-sm hover:text-coral-600">
-          <span class="truncate">{{ row.test__title }}</span>
-          <span class="font-semibold text-gray-600 shrink-0">{{ row.total }}</span>
-        </a>
-      {% empty %}
-        <p class="text-sm text-gray-400 py-3">No completions in this window.</p>
-      {% endfor %}
+{% with o=data.overview %}
+<div class="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-5">
+  <div class="card p-5">
+    <div class="flex items-center gap-2 text-gray-400">
+      <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-coral-50 text-coral-600">{% icon "users" size=16 %}</span>
+      <p class="label !mb-0">Active students</p>
     </div>
+    <p class="mt-3 font-display text-3xl font-extrabold tracking-tight text-gray-900 tabular-nums">{{ o.active }}</p>
+    <p class="mt-1 text-xs text-gray-500">DAU {{ o.dau }} · WAU {{ o.wau }} · MAU {{ o.mau }}</p>
   </div>
+  <div class="card p-5">
+    <div class="flex items-center gap-2 text-gray-400">
+      <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-coral-50 text-coral-600">{% icon "user-plus" size=16 %}</span>
+      <p class="label !mb-0">New sign-ups</p>
+    </div>
+    <p class="mt-3 font-display text-3xl font-extrabold tracking-tight text-gray-900 tabular-nums">{{ o.signups.total }}</p>
+    <p class="mt-1 text-xs text-gray-500">Telegram {{ o.signups.telegram }} · Email {{ o.signups.email }}</p>
+  </div>
+  <div class="card p-5">
+    <div class="flex items-center gap-2 text-gray-400">
+      <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-coral-50 text-coral-600">{% icon "clipboard-check" size=16 %}</span>
+      <p class="label !mb-0">Attempts</p>
+    </div>
+    <p class="mt-3 font-display text-3xl font-extrabold tracking-tight text-gray-900 tabular-nums">{{ o.attempts.finished }}<span class="text-lg font-bold text-gray-400"> / {{ o.attempts.started }}</span></p>
+    <p class="mt-1 text-xs text-gray-500">finished / started{% if o.attempts.completion is not None %} · {{ o.attempts.completion }}% complete{% endif %}</p>
+  </div>
+  <div class="card p-5">
+    <div class="flex items-center gap-2 text-gray-400">
+      <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-coral-50 text-coral-600">{% icon "languages" size=16 %}</span>
+      <p class="label !mb-0">Vocab cards</p>
+    </div>
+    <p class="mt-3 font-display text-3xl font-extrabold tracking-tight text-gray-900 tabular-nums">{{ o.cards.total }}</p>
+    <p class="mt-1 text-xs text-gray-500">{{ o.cards.students }} student{{ o.cards.students|pluralize }}{% if o.cards.known_pct is not None %} · {{ o.cards.known_pct }}% known{% endif %}</p>
+  </div>
+  <div class="card p-5">
+    <div class="flex items-center gap-2 text-gray-400">
+      <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-coral-50 text-coral-600">{% icon "list-checks" size=16 %}</span>
+      <p class="label !mb-0">Track entries</p>
+    </div>
+    <p class="mt-3 font-display text-3xl font-extrabold tracking-tight text-gray-900 tabular-nums">{{ o.track.total }}</p>
+    <p class="mt-1 text-xs text-gray-500">{{ o.track.students }} student{{ o.track.students|pluralize }}</p>
+  </div>
+</div>
 
-  <div class="card p-6">
-    <p class="label">Event mix</p>
-    <div class="space-y-2">
-      {% for name, total in event_mix %}
-        <div>
-          <div class="flex items-center justify-between text-xs mb-1">
-            <span class="font-mono text-gray-600">{{ name }}</span>
-            <span class="font-semibold text-gray-500">{{ total }}</span>
-          </div>
-          {% hbar total event_mix.0.1 %}
+<div class="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
+  <section class="card p-6" aria-labelledby="activity-h">
+    <p id="activity-h" class="label flex items-center gap-1.5">{% icon "activity" size=14 %}Activity per day</p>
+    {% stacked_bars data.activity.days data.activity.series height=150 label="Activity per day by type" %}
+  </section>
+  <section class="card p-6" aria-labelledby="bands-h">
+    <p id="bands-h" class="label">Average band · finished tests</p>
+    <div class="space-y-3">
+      {% for b in o.bands %}
+        <div class="flex items-baseline justify-between">
+          <span class="text-sm font-semibold capitalize text-gray-700">{{ b.skill }}</span>
+          <span><span class="font-display text-2xl font-extrabold text-gray-900">{{ b.avg }}</span> <span class="text-xs text-gray-400">· {{ b.n }}</span></span>
         </div>
       {% empty %}
-        <p class="text-sm text-gray-400">Nothing recorded yet.</p>
+        <p class="text-sm text-gray-400">No finished tests with a band in this period.</p>
       {% endfor %}
     </div>
-  </div>
+    {% if o.attempts.finished %}
+      <p class="mt-4 border-t border-gray-100 pt-3 text-xs text-gray-500">{{ o.attempts.overtime }} of {{ o.attempts.finished }} finished attempts ran over time.</p>
+    {% endif %}
+  </section>
+</div>
+{% endwith %}
 
-  <div class="card p-6">
-    <p class="label">Highest bands</p>
-    <div class="divide-y divide-gray-100">
-      {% for row in leaders %}
-        <a href="{% url 'dashboard:user-detail' row.user.pk %}"
-           class="flex items-center justify-between py-2.5 text-sm hover:text-coral-600">
-          <span class="truncate">{{ row.user.email }}</span>
-          <span class="shrink-0">
-            <span class="font-bold text-gray-700">{{ row.best_band }}</span>
-            <span class="text-xs text-gray-400">{{ row.skill }}</span>
-          </span>
+{# --- Tests ------------------------------------------------------------------ #}
+<h2 class="mb-3 flex items-center gap-2 font-display text-lg font-extrabold text-gray-900">{% icon "book-open" size=18 class="text-coral-600" %}Tests</h2>
+<div class="mb-8 grid gap-4 xl:grid-cols-3">
+  <section class="card overflow-x-auto xl:col-span-2">
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 text-left">
+        <tr class="text-xs font-semibold uppercase text-gray-400">
+          <th class="px-4 py-3">Most attempted</th>
+          <th class="px-3 py-3 text-right">Started</th>
+          <th class="px-3 py-3 text-right">Done</th>
+          <th class="px-3 py-3 text-right">Avg score</th>
+          <th class="px-3 py-3 text-right">Over time</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100">
+        {% for t in data.tests.top %}
+          <tr class="hover:bg-gray-50">
+            <td class="px-4 py-2.5">
+              <a href="{% url 'dashboard:test-analytics' t.slug %}" class="font-semibold text-gray-900 hover:text-coral-600">{{ t.title }}</a>
+              <span class="text-xs capitalize text-gray-400"> · {{ t.skill }}</span>
+            </td>
+            <td class="px-3 py-2.5 text-right tabular-nums">{{ t.started }}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums">{{ t.finished }}{% if t.completion is not None %} <span class="text-xs text-gray-400">({{ t.completion }}%)</span>{% endif %}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums">{% if t.avg is not None %}{{ t.avg|floatformat:0 }}%{% else %}—{% endif %}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums">{% if t.overtime_pct is not None %}{{ t.overtime_pct }}%{% else %}—{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="px-4 py-10 text-center text-gray-400">No tests started in this period.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <div class="space-y-4">
+    <section class="card p-6">
+      <p class="label">Packs</p>
+      {% for p in data.tests.packs %}
+        <div class="py-1.5">
+          <div class="mb-1 flex justify-between text-sm"><span class="truncate">{{ p.title }} <span class="text-xs capitalize text-gray-400">· {{ p.skill }}</span></span><span class="font-semibold tabular-nums text-gray-600">{{ p.started }}</span></div>
+          {% hbar p.started data.tests.packs.0.started %}
+        </div>
+      {% empty %}
+        <p class="text-sm text-gray-400">No pack tests started.</p>
+      {% endfor %}
+    </section>
+    <section class="card p-6">
+      <div class="mb-2 flex items-center justify-between">
+        <p class="label !mb-0">Hardest questions</p>
+        <a href="{% url 'dashboard:question-analysis' %}" class="inline-flex items-center gap-1 text-xs font-semibold text-coral-600 hover:text-coral-700">Question quality {% icon "arrow-right" size=12 %}</a>
+      </div>
+      {% for q in data.tests.hardest %}
+        <a href="{% url 'dashboard:test-analytics' q.slug %}" class="flex items-center justify-between py-1.5 text-sm hover:text-coral-600">
+          <span class="truncate">Q{{ q.question_number }} · {{ q.test }}</span>
+          <span class="shrink-0 font-semibold tabular-nums text-red-600">{{ q.accuracy|floatformat:0 }}%</span>
         </a>
       {% empty %}
-        <p class="text-sm text-gray-400 py-3">No bands recorded yet.</p>
+        <p class="text-sm text-gray-400">Needs 5+ answers per question.</p>
       {% endfor %}
-    </div>
+    </section>
   </div>
 </div>
+
+{# --- Vocabulary --------------------------------------------------------------- #}
+<h2 class="mb-3 flex items-center gap-2 font-display text-lg font-extrabold text-gray-900">{% icon "languages" size=18 class="text-coral-600" %}Vocabulary</h2>
+<div class="mb-8 grid gap-4 lg:grid-cols-3">
+  <section class="card p-6">
+    <p class="label">Most missed words</p>
+    {% for w in data.vocabulary.missed %}
+      <div class="py-1.5">
+        <div class="mb-1 flex justify-between text-sm"><span class="truncate font-medium">{{ w.word }}</span><span class="tabular-nums text-gray-500">{{ w.misses }} <span class="text-xs text-gray-400">· {{ w.students }} st.</span></span></div>
+        {% hbar w.misses data.vocabulary.missed.0.misses %}
+      </div>
+    {% empty %}
+      <p class="text-sm text-gray-400">No missed cards in this period.</p>
+    {% endfor %}
+  </section>
+  <section class="card p-6">
+    <p class="label">“Xato so'zlar” folder</p>
+    <p class="font-display text-3xl font-extrabold text-gray-900 tabular-nums">{{ data.vocabulary.mistakes.students }}</p>
+    <p class="text-xs text-gray-500">students with words in it · {{ data.vocabulary.mistakes.words }} words in total</p>
+    <p class="label mt-6">Most practised sets</p>
+    {% for s in data.vocabulary.sets %}
+      <div class="flex justify-between py-1 text-sm"><span class="truncate">{{ s.title }}</span><span class="tabular-nums text-gray-500">{{ s.cards }} <span class="text-xs text-gray-400">· {{ s.students }} st.</span></span></div>
+    {% empty %}
+      <p class="text-sm text-gray-400">No curated set practised.</p>
+    {% endfor %}
+  </section>
+  <section class="card p-6">
+    <p class="label">Public folders</p>
+    {% for f in data.vocabulary.folders %}
+      <div class="flex justify-between py-1 text-sm"><span class="truncate">{{ f.name }}</span><span class="shrink-0 text-xs text-gray-500">{{ f.copy_count }} cop{{ f.copy_count|pluralize:"y,ies" }} · {{ f.practised }} cards</span></div>
+    {% empty %}
+      <p class="text-sm text-gray-400">No public folders yet.</p>
+    {% endfor %}
+    <p class="mt-6 text-xs text-gray-400">Word search is not tracked yet, so search usage is not shown.</p>
+  </section>
+</div>
+
+{# --- Track -------------------------------------------------------------------- #}
+<h2 class="mb-3 flex items-center gap-2 font-display text-lg font-extrabold text-gray-900">{% icon "list-checks" size=18 class="text-coral-600" %}Track: self-reported vs measured</h2>
+<section class="card mb-8 overflow-x-auto">
+  <table class="w-full text-sm">
+    <thead class="bg-gray-50 text-left">
+      <tr class="text-xs font-semibold uppercase text-gray-400">
+        <th class="px-4 py-3">Skill</th>
+        <th class="px-3 py-3 text-right">Entries</th>
+        <th class="px-3 py-3 text-right">Students</th>
+        <th class="px-3 py-3 text-right">Self band</th>
+        <th class="px-3 py-3 text-right">Real band</th>
+        <th class="px-3 py-3 text-right">Self accuracy</th>
+        <th class="px-3 py-3 text-right">Real accuracy</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-100">
+      {% for r in data.track %}
+        <tr>
+          <td class="px-4 py-2.5 font-semibold text-gray-800">{{ r.skill }}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">{{ r.entries }}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">{{ r.students }}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">{{ r.self_band|default:"—" }}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">{% if r.has_real %}{{ r.real_band|default:"—" }}{% if r.real_attempts %} <span class="text-xs text-gray-400">({{ r.real_attempts }})</span>{% endif %}{% else %}<span class="text-xs text-gray-400">not auto-scored</span>{% endif %}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">{% if r.self_accuracy is not None %}{{ r.self_accuracy|floatformat:0 }}%{% else %}—{% endif %}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">{% if r.real_accuracy is not None %}{{ r.real_accuracy|floatformat:0 }}%{% else %}—{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="px-4 py-10 text-center text-gray-400">No track entries in this period.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="border-t border-gray-100 px-4 py-2 text-xs text-gray-400">“Real” uses the same students' finished Reading and Listening tests on PrepPath in the same period.</p>
+</section>
+
+{# --- Students ------------------------------------------------------------------ #}
+{% with s=data.students %}
+<h2 class="mb-3 flex items-center gap-2 font-display text-lg font-extrabold text-gray-900">{% icon "users" size=18 class="text-coral-600" %}Students <span class="text-sm font-semibold text-gray-400">{{ s.total }} active accounts</span></h2>
+<div class="mb-8 grid gap-4 lg:grid-cols-3">
+  <section class="card p-6">
+    {% for dist in s.distributions %}
+      <p class="label {% if not forloop.first %}mt-6{% endif %}">{{ dist.label }}</p>
+      {% histogram dist.data height=80 %}
+    {% endfor %}
+    {% if s.exam_soon is not None %}
+      <p class="mt-6 flex items-center gap-1.5 text-sm text-gray-600">{% icon "calendar" size=14 class="text-coral-600" %}<b>{{ s.exam_soon }}</b>&nbsp;sit the exam within 30 days</p>
+    {% endif %}
+  </section>
+  <section class="card p-6">
+    <p class="label flex items-center gap-1.5">{% icon "flame" size=14 %}Streak leaders</p>
+    {% for days, person in streaks %}
+      <div class="flex items-center justify-between py-1.5 text-sm">
+        {% if can_students %}<a href="{% url 'dashboard:user-detail' person.pk %}" class="truncate hover:text-coral-600">{{ person }}</a>{% else %}<span class="truncate">{{ person }}</span>{% endif %}
+        <span class="shrink-0 font-semibold tabular-nums text-coral-600">{{ days }} days</span>
+      </div>
+    {% empty %}
+      <p class="text-sm text-gray-400">Nobody is on a 2+ day streak.</p>
+    {% endfor %}
+  </section>
+  <section class="card p-6">
+    <p class="label flex items-center gap-1.5">{% icon "user-x" size=14 %}Inactive 7+ days <span class="text-gray-500">· {{ s.inactive_total }}</span></p>
+    {% for p in s.inactive %}
+      <div class="flex items-center justify-between gap-3 py-1.5 text-sm">
+        {% if can_students %}<a href="{% url 'dashboard:user-detail' p.pk %}" class="truncate hover:text-coral-600">{{ p.email|default:p.first_name|default:"Student" }}</a>{% else %}<span class="truncate">{{ p.email|default:p.first_name }}</span>{% endif %}
+        <span class="shrink-0 text-xs text-gray-400">{% if p.last %}last {{ p.last|timesince }} ago{% else %}never active{% endif %}</span>
+      </div>
+    {% empty %}
+      <p class="text-sm text-gray-400">Everyone was active this week.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endwith %}
+
+{# --- EnglishUp -------------------------------------------------------------------- #}
+{% if data.course %}
+{% with c=data.course %}
+<div class="mb-3 flex items-center justify-between">
+  <h2 class="flex items-center gap-2 font-display text-lg font-extrabold text-gray-900">{% icon "graduation-cap" size=18 class="text-coral-600" %}EnglishUp</h2>
+  <a href="{% url 'dashboard:course-panel' %}" class="inline-flex items-center gap-1 text-sm font-semibold text-coral-600 hover:text-coral-700">Course panel {% icon "arrow-right" size=14 %}</a>
+</div>
+<section class="card mb-8 p-6">
+  <div class="mb-6 grid grid-cols-3 gap-4 text-center sm:max-w-md">
+    <div><p class="font-display text-2xl font-extrabold">{{ c.enrolled }}</p><p class="text-xs text-gray-500">enrolled</p></div>
+    <div><p class="font-display text-2xl font-extrabold">{{ c.active }}</p><p class="text-xs text-gray-500">active this week</p></div>
+    <div><p class="font-display text-2xl font-extrabold {% if c.blocked %}text-red-600{% endif %}">{{ c.blocked }}</p><p class="text-xs text-gray-500">blocked now</p></div>
+  </div>
+  {% for level in c.levels %}
+    <p class="label">{{ level.code }} · {{ level.title }} · {{ level.enrolled }} enrolled · units finished</p>
+    <div class="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+      {% for u in level.units %}
+        <div>
+          <div class="mb-1 flex justify-between text-xs"><span class="truncate text-gray-600">U{{ u.order }} · {{ u.topic }}</span><span class="tabular-nums text-gray-500">{{ u.done }}{% if u.in_progress %} <span class="text-gray-400">+{{ u.in_progress }} in progress</span>{% endif %}</span></div>
+          {% hbar u.done level.enrolled %}
+        </div>
+      {% empty %}
+        <p class="text-sm text-gray-400">No units in this level yet.</p>
+      {% endfor %}
+    </div>
+  {% endfor %}
+</section>
+{% endwith %}
+{% endif %}
 {% endblock %}

@@ -230,7 +230,8 @@ class VocabularyCardResult(models.Model):
                 fields=["user", "client_id"], name="unique_card_result_per_client_id"
             )
         ]
-        indexes = [models.Index(fields=["user", "day"])]
+        # (day) serves the dashboard's "everyone, this period" questions.
+        indexes = [models.Index(fields=["user", "day"]), models.Index(fields=["day"])]
 
     def __str__(self):
         return f"{self.user} / {'known' if self.known else 'missed'} on {self.day}"

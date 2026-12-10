@@ -1,102 +1,51 @@
 """Analytics pages.
 
-Historical numbers come from the rollup tables so these queries stay cheap as
-the event table grows. Today is not in a rollup yet, so it is computed live
-from a bounded query and cached briefly -- one day of events is always small.
+The overview reads the source tables through insights.py (grouped queries,
+cached for a few minutes). Question quality and per-test pages read the
+rollup tables.
 """
 
-from datetime import timedelta
 
-from django.core.cache import cache
 from django.db.models import Avg, Count, F, Q, Sum
 from django.shortcuts import get_object_or_404, render
-from django.utils import timezone
 
-from apps.analytics.models import DailyMetric, Event, QuestionStat, TestStat, UserProgress
+from apps.analytics.models import QuestionStat, TestStat
 from apps.attempts.models import AttemptStatus, TestAttempt
-from apps.common.caching import versioned_key
 from apps.content.models import Question, Test
 
 from .access import staff_required
 from .nav import page_context
 
-TODAY_CACHE_SECONDS = 60
-
-
-def today_counts() -> dict:
-    """Live numbers for the current day, cached for a minute."""
-    key = versioned_key("dashboard", "today")
-    cached = cache.get(key)
-    if cached is not None:
-        return cached
-
-    start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    events = Event.objects.filter(occurred_at__gte=start)
-    counts = {
-        "events": events.count(),
-        "starts": events.filter(name="test.started").count(),
-        "submissions": events.filter(name="test.submitted").count(),
-        "signups": events.filter(name="auth.signup").count(),
-        "people": events.exclude(user__isnull=True).values("user").distinct().count(),
-    }
-    cache.set(key, counts, TODAY_CACHE_SECONDS)
-    return counts
-
-
-def series(metric_key: str, days: int, dimension: str = "") -> list[tuple[str, int]]:
-    """A dense daily series -- missing days read as zero, not as a gap."""
-    today = timezone.now().date()
-    start = today - timedelta(days=days - 1)
-    rows = {
-        row["date"]: row["value_int"]
-        for row in DailyMetric.objects.filter(
-            metric_key=metric_key, dimension_key=dimension, date__gte=start
-        ).values("date", "value_int")
-    }
-    return [
-        ((start + timedelta(days=offset)).strftime("%d/%m"),
-         rows.get(start + timedelta(days=offset), 0))
-        for offset in range(days)
-    ]
-
 
 @staff_required
 def analytics_overview(request):
-    days = min(int(request.GET.get("days", 30)), 90)
-    since = timezone.now() - timedelta(days=days)
+    from django.contrib.auth import get_user_model
 
-    event_mix = (
-        Event.objects.filter(occurred_at__gte=since)
-        .values("name")
-        .annotate(total=Count("id"))
-        .order_by("-total")[:10]
-    )
+    from apps.accounts.models import DashboardSection
+
+    from . import insights
+    from .permissions import sections_of
+
+    period = insights.parse_period(request.GET)
+    allowed = sections_of(request.user)
+    data = insights.build(period, include_course=DashboardSection.COURSE in allowed)
+
+    # Names for the streak leaders: one query for the handful of ids.
+    ids = [uid for _, uid in data["overview"]["streaks"]]
+    people = get_user_model().objects.in_bulk(ids)
+    streaks = [(days, people[uid]) for days, uid in data["overview"]["streaks"] if uid in people]
 
     return render(
         request,
         "dashboard/analytics.html",
         page_context(
             request,
-            days=days,
-            today=today_counts(),
-            submissions=series("attempts.submitted", days),
-            starts=series("attempts.started", days),
-            active_users=series("users.active", days),
-            reading=series("attempts.submitted", days, "reading"),
-            listening=series("attempts.submitted", days, "listening"),
-            event_mix=[(row["name"], row["total"]) for row in event_mix],
-            top_tests=(
-                TestStat.objects.filter(date__gte=since.date())
-                .values("test__slug", "test__title")
-                .annotate(total=Sum("completions"), avg=Avg("avg_percent"))
-                .order_by("-total")[:8]
-            ),
-            leaders=(
-                UserProgress.objects.select_related("user")
-                .exclude(best_band__isnull=True)
-                .order_by("-best_band")[:8]
-            ),
-            has_rollups=DailyMetric.objects.exists(),
+            period=period,
+            presets=insights.PRESETS,
+            data=data,
+            streaks=streaks,
+            can_students=DashboardSection.STUDENTS in allowed,
+            can_course=DashboardSection.COURSE in allowed,
         ),
     )
 

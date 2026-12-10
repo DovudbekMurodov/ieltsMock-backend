@@ -132,3 +132,61 @@ def hbar(value, total, color=CORAL):
         f'<div class="h-1.5 w-full rounded-full" style="background:{GRID}">'
         f'<div class="h-full rounded-full" style="width:{pct:.1f}%;background:{color}"></div></div>'
     )
+
+
+# Series colours for stacked charts: one hue, three weights, so the stack
+# reads as parts of one total and stays on-brand.
+STACK_COLORS = ("#F0524A", "#FDA29B", "#B42318")
+
+
+@register.simple_tag
+def stacked_bars(days, series, height=150, label=""):
+    """Daily stacked bars.
+
+    ``days`` is a list of dates; ``series`` a list of (name, [values]) with one
+    value per day. Every bar carries a title with the day's breakdown, and only
+    about eight day labels are printed so a 90-day window stays legible.
+    """
+    if not days or not series:
+        return mark_safe('<p class="text-sm text-gray-400">No data yet.</p>')
+    totals = [sum(float(values[i]) for _, values in series) for i in range(len(days))]
+    top = max(totals) or 1
+    step = max(1, round(len(days) / 8))
+    columns = []
+    for i, day in enumerate(days):
+        parts = []
+        for (_name, values), color in zip(series, STACK_COLORS, strict=False):
+            value = float(values[i])
+            if value:
+                parts.append(
+                    f'<div style="height:{value / top * 100:.2f}%;background:{color}"></div>'
+                )
+        breakdown = ", ".join(f"{escape(n)} {v[i]}" for n, v in series)
+        stamp = day.strftime("%d %b")
+        last = len(days) - 1
+        # Every step-th day plus the last one, unless that would crowd its neighbour.
+        show = (i % step == 0 and last - i >= max(1, step // 2)) or i == last
+        columns.append(
+            '<div class="flex-1 flex flex-col items-center gap-1 min-w-0">'
+            f'<div class="w-full flex flex-col-reverse overflow-hidden rounded-t-sm" '
+            f'style="height:{height}px" title="{stamp}: {breakdown}">'
+            + ("".join(parts) or f'<div style="height:1px;background:{GRID}"></div>')
+            + "</div>"
+            f'<span class="text-[10px] text-gray-400 whitespace-nowrap h-3">'
+            f"{stamp if show else ''}</span>"
+            "</div>"
+        )
+    legend = "".join(
+        f'<span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm" '
+        f'style="background:{color}"></span>{escape(name)}</span>'
+        for (name, _), color in zip(series, STACK_COLORS, strict=False)
+    )
+    aria = f' aria-label="{escape(label)}"' if label else ""
+    gap = "gap-1" if len(days) <= 31 else "gap-px"
+    return mark_safe(
+        f'<div role="img"{aria}><div class="flex items-end {gap}">'
+        + "".join(columns)
+        + '</div><div class="mt-3 flex flex-wrap gap-4 text-xs text-gray-500">'
+        + legend
+        + "</div></div>"
+    )
