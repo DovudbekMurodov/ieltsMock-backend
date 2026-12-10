@@ -179,3 +179,39 @@ sudo -u postgres dropdb ieltsmock_restore_test
 
 Backups that never leave the droplet do not survive the droplet, so set
 `OFFSITE_TARGET`. `backup.sh` warns on every run while it is unset.
+
+## Telegram login
+
+Optional. Without `TELEGRAM_BOT_TOKEN` the feature is off: the SPA hides the
+button and `POST /api/v1/auth/telegram/start/` answers 503.
+
+`.env` variables:
+
+| Variable | |
+|---|---|
+| `TELEGRAM_BOT_TOKEN` | From @BotFather. Secret: only ever in `.env`, never in git, chat or logs. |
+| `TELEGRAM_WEBHOOK_SECRET` | Random string (`openssl rand -hex 32`). Telegram echoes it in `X-Telegram-Bot-Api-Secret-Token`; the webhook rejects anything else. |
+| `TELEGRAM_BOT_USERNAME` | Optional; read from `getMe` and cached when empty. |
+| `FRONTEND_URL` | Where the bot's "Saytni ochish" button points. Default `https://mock.maqsadsamarkand.uz`. |
+| `TELEGRAM_LOGIN_TTL_SECONDS` | How long a login request lives. Default 300. |
+| `TELEGRAM_NONCE_COOKIE_SAMESITE` | Default `Lax`, which needs the SPA and API on the same registrable domain. |
+
+Put the token in without it touching the screen or shell history:
+
+```bash
+ssh -t root@<droplet> 'read -rsp "Bot token: " T && echo && \
+  sed -i "/^TELEGRAM_BOT_TOKEN=/d" /srv/ieltsmock/.env && \
+  printf "TELEGRAM_BOT_TOKEN=%s\n" "$T" >> /srv/ieltsmock/.env && unset T'
+```
+
+Then, after `migrate` and a restart:
+
+```bash
+manage.py telegram_bot_info                     # getMe + current webhook
+manage.py telegram_set_webhook https://<api-host>/api/v1/telegram/webhook/
+```
+
+`telegram_cleanup` deletes requests older than a day (the start endpoint also
+does this as it goes). `telegram_poll` is for local development only: it
+long-polls instead of using the webhook, and Telegram refuses it while a
+webhook is set.

@@ -337,6 +337,127 @@ paths:
               schema:
                 $ref: '#/components/schemas/Detail'
           description: ''
+  /api/v1/auth/telegram/config/:
+    get:
+      operationId: telegramConfig
+      summary: Whether Telegram sign-in is available
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramConfig'
+          description: ''
+  /api/v1/auth/telegram/link/:
+    get:
+      operationId: getTelegramLink
+      summary: The signed-in user's Telegram link
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: unlinkTelegram
+      summary: Unlink Telegram, if the account has another way in
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/auth/telegram/start/:
+    post:
+      operationId: telegramStart
+      summary: Start a Telegram sign-in (or link) request
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramStartRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TelegramStartRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TelegramStartRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/auth/telegram/status/{request_id}/:
+    get:
+      operationId: telegramStatus
+      summary: Poll a Telegram request; a confirmed sign-in returns a session once
+      parameters:
+      - in: path
+        name: request_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/auth/verify/:
     post:
       operationId: verifyAccessToken
@@ -831,6 +952,147 @@ paths:
       security:
       - jwtAuth: []
       - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/track/entries/:
+    get:
+      operationId: listTrackEntries
+      summary: 'My practice results in a date range (default: the last 60 days)'
+      tags:
+      - track
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: createTrackEntry
+      summary: Log a practice result
+      tags:
+      - track
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/track/entries/{id}/:
+    get:
+      operationId: getTrackEntry
+      summary: One of my results
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - track
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    patch:
+      operationId: updateTrackEntry
+      summary: Change one of my results
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - track
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: deleteTrackEntry
+      summary: Delete one of my results
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - track
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/track/summary/:
+    get:
+      operationId: trackSummary
+      summary: Per-skill averages for the last 7 and 30 days, and the recent trend
+      tags:
+      - track
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1860,6 +2122,14 @@ components:
         * `adverb` - adverb
         * `phrase` - phrase
         * `phrasal verb` - phrasal verb
+    PurposeEnum:
+      enum:
+      - login
+      - link
+      type: string
+      description: |-
+        * `login` - login
+        * `link` - link
     RateRequest:
       type: object
       properties:
@@ -1965,6 +2235,20 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
       required:
       - taskId
+    TelegramConfig:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+    TelegramStartRequestRequest:
+      type: object
+      properties:
+        purpose:
+          $ref: '#/components/schemas/PurposeEnum'
+      required:
+      - purpose
     TokenValidity:
       type: object
       properties:
@@ -1982,6 +2266,7 @@ components:
           type: string
           format: email
           readOnly: true
+          nullable: true
           title: Email address
         first_name:
           type: string

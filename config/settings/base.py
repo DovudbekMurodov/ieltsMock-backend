@@ -54,6 +54,7 @@ LOCAL_APPS = [
     "apps.analytics",
     "apps.courses",
     "apps.tracking",
+    "apps.telegram_auth",
     "apps.dashboard",
 ]
 
@@ -190,6 +191,25 @@ REFRESH_COOKIE_SECURE = env.bool("REFRESH_COOKIE_SECURE", default=True)
 # Identifies an anonymous visitor so guest attempts survive a page reload and
 # can be claimed on signup.
 GUEST_COOKIE_NAME = "preppath_guest"
+
+# --- Telegram login -----------------------------------------------------------
+# Passwordless sign-in through the site's Telegram bot. Everything defaults to
+# off: with no token the login button hides itself and the start endpoint
+# answers 503, so the app runs unchanged where the bot is not configured.
+TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", default="")
+# Optional; read from getMe (and cached) when empty.
+TELEGRAM_BOT_USERNAME = env("TELEGRAM_BOT_USERNAME", default="")
+# Telegram echoes this in X-Telegram-Bot-Api-Secret-Token on every webhook
+# call. Without it the webhook rejects everything.
+TELEGRAM_WEBHOOK_SECRET = env("TELEGRAM_WEBHOOK_SECRET", default="")
+TELEGRAM_LOGIN_TTL_SECONDS = env.int("TELEGRAM_LOGIN_TTL_SECONDS", default=300)
+# Where the bot's "open the site" button points.
+FRONTEND_URL = env("FRONTEND_URL", default="https://mock.maqsadsamarkand.uz")
+SITE_NAME = env("SITE_NAME", default="PrepPath")
+# The cookie binding a login request to the browser that started it. Lax works
+# because the SPA and the API share a registrable domain (maqsadsamarkand.uz);
+# a cross-site front end such as *.vercel.app would need None.
+TELEGRAM_NONCE_COOKIE_SAMESITE = env("TELEGRAM_NONCE_COOKIE_SAMESITE", default="Lax")
 
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])

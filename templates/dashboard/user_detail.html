@@ -1,15 +1,16 @@
 {% extends "dashboard/base.html" %}
 {% load charts %}
-{% block title %}{{ student.email }}{% endblock %}
+{% block title %}{{ student.email|default:student }}{% endblock %}
 {% block eyebrow %}
   <a href="{% url 'dashboard:user-list' %}" class="text-sm text-gray-400 hover:text-coral-600">← Students</a>
 {% endblock %}
-{% block heading %}{{ student.email }}{% endblock %}
+{% block heading %}{{ student.email|default:student }}{% endblock %}
 {% block subheading %}
   <p class="text-gray-500">
     {% if student.first_name %}{{ student.first_name }} {{ student.last_name }} · {% endif %}
     joined {{ student.date_joined|date:"j M Y" }}
     {% if student.target_band %} · target band {{ student.target_band }}{% endif %}
+    {% if student.telegram %} · Telegram: {% if student.telegram.username %}@{{ student.telegram.username }}{% else %}id {{ student.telegram.telegram_id }}{% endif %}{% endif %}
   </p>
 {% endblock %}
 

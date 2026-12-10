@@ -13,7 +13,11 @@ class User(AbstractUser):
     """
 
     username = None
-    email = models.EmailField(_("email address"), unique=True)
+    # Optional since Telegram sign-in: an account made from Telegram has no
+    # address until the student adds one. NULL rather than "" so the unique
+    # constraint only bites between real addresses (Postgres treats NULLs as
+    # distinct). save() folds "" into NULL for the same reason.
+    email = models.EmailField(_("email address"), unique=True, null=True, blank=True)
 
     # Normalised on the way in — squared, capped and re-encoded, so what is
     # stored never carries the EXIF (and therefore the GPS) of the original.
@@ -34,5 +38,10 @@ class User(AbstractUser):
         verbose_name = _("user")
         verbose_name_plural = _("users")
 
+    def save(self, *args, **kwargs):
+        if not self.email:
+            self.email = None
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return self.email
+        return self.email or self.get_full_name() or f"user #{self.pk}"

@@ -7,6 +7,7 @@ from apps.analytics import views as analytics_views
 from apps.content import views as content_views
 from apps.speaking import session_views as speaking_sessions
 from apps.speaking import views as speaking_views
+from apps.telegram_auth import views as telegram_views
 from apps.vocabulary import folder_views
 from apps.vocabulary import review_views as srs_views
 from apps.vocabulary import stats_views as vocab_stats
@@ -17,7 +18,10 @@ from apps.writing import views as writing_views
 app_name = "api"
 
 urlpatterns = [
+    # Before "auth/" so its include does not have to know about Telegram.
+    path("auth/telegram/", include("apps.telegram_auth.urls")),
     path("auth/", include("config.auth_urls")),
+    path("telegram/webhook/", telegram_views.webhook, name="telegram-webhook"),
     path("attempts/", include("config.attempt_urls")),
     path("course/", include("apps.courses.urls")),
     path("events/", analytics_views.record_event, name="event-record"),
