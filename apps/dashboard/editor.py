@@ -46,6 +46,7 @@ from apps.content.publishing import build_block, publish_test
 
 from . import audit
 from .access import staff_required
+from .folder_views import item_home, requested_folder
 from .forms import (
     AnswerKeyForm,
     OptionForm,
@@ -54,7 +55,6 @@ from .forms import (
     SectionForm,
     TestForm,
 )
-from .folder_views import item_home, requested_folder
 from .nav import page_context
 
 

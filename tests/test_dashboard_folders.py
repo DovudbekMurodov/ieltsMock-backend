@@ -350,7 +350,7 @@ def test_folder_detail_has_a_new_button_for_that_folder(staff_client, reading):
 
 
 def test_test_settings_move_a_test_between_folders(staff_client, reading):
-    first, second, tests = reading
+    _first, second, tests = reading
     test = tests[0]
     url = reverse("dashboard:hx-test-meta", args=[test.pk])
     base = {
@@ -396,9 +396,14 @@ def test_switching_a_test_to_listening_cannot_keep_a_reading_folder(staff_client
 
 
 WRITING = {
-    "slug": "new-task", "task_number": 2, "type": "agree_disagree",
-    "prompt": "Discuss.", "suggested_time_minutes": 40, "target_words": 250,
-    "status": "draft", "reveal_policy": "always",
+    "slug": "new-task",
+    "task_number": 2,
+    "type": "agree_disagree",
+    "prompt": "Discuss.",
+    "suggested_time_minutes": 40,
+    "target_words": 250,
+    "status": "draft",
+    "reveal_policy": "always",
 }
 
 
@@ -493,7 +498,10 @@ def _run_filter(options, query):
         f"const out=ctx.window.filterFolders({json.dumps(options)},{json.dumps(query)});"
         "process.stdout.write(JSON.stringify(out.map(o=>o.title)))"
     )
-    result = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+    # Our own file and a script built here: nothing untrusted reaches node.
+    result = subprocess.run(  # noqa: S603
+        [node, "-e", script], capture_output=True, text=True, check=True
+    )
     return json.loads(result.stdout)
 
 
@@ -519,3 +527,34 @@ def test_picker_filter_needs_every_word_and_ranks_prefixes_first():
     assert _run_filter(FOLDERS, "focus prediction") == ["Prediction Focus"]
     assert _run_filter(FOLDERS, "nothing here") == []
     assert len(_run_filter(FOLDERS, "  ")) == len(FOLDERS)
+
+
+def test_choosing_a_folder_shows_in_the_activity_log(staff_client, reading):
+    from apps.accounts.models import StaffAuditAction, StaffAuditEvent
+
+    first, second, tests = reading
+    _new_test(staff_client, pack=second.pk)
+    created = Test.objects.get(title="Cambridge 18 Test 1")
+    entry = StaffAuditEvent.objects.get(
+        action=StaffAuditAction.CREATED, object_type="content.Test", object_id=str(created.pk)
+    )
+    assert entry.actor.email == "teacher@example.com"
+
+    test = tests[0]
+    staff_client.post(
+        reverse("dashboard:hx-test-meta", args=[test.pk]),
+        {
+            "title": test.title,
+            "skill": "reading",
+            "time_limit_minutes": 60,
+            "version": test.version,
+            "pack": second.pk,
+        },
+    )
+    moved = StaffAuditEvent.objects.get(
+        action=StaffAuditAction.UPDATED, object_type="content.Test", object_id=str(test.pk)
+    )
+    assert moved.changes["fields"]["pack"] == [
+        f"Pack 1 (#{first.pk})",
+        f"Pack 2 (#{second.pk})",
+    ]

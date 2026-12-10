@@ -27,6 +27,7 @@ from apps.writing.models import WritingModelAnswer, WritingTask
 
 from .access import staff_required
 from .editor import saved
+from .folder_views import item_home, requested_folder
 from .forms import (
     BulkWordForm,
     SpeakingCueCardForm,
@@ -38,7 +39,6 @@ from .forms import (
     WritingTaskForm,
     parse_words,
 )
-from .folder_views import item_home, requested_folder
 from .nav import page_context
 
 # --- vocabulary ----------------------------------------------------------------
