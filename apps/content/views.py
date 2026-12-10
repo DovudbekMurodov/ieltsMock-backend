@@ -13,11 +13,12 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.common.conditional import make_conditional_funcs
+from apps.common.listcache import cached_list, fingerprint
 from apps.common.middleware import cache_public
 from apps.common.models import PublishStatus
 
 from .enums import Skill
-from .models import Test
+from .models import Pack, Test
 
 LIST_MAX_AGE = 300
 DETAIL_MAX_AGE = 60
@@ -34,6 +35,41 @@ def _lookup(slug):
 
 
 _detail_etag, _detail_last_modified = make_conditional_funcs(_lookup)
+
+
+def _list_rows(queryset):
+    # questionCount is read out of the payload by Postgres (a JSON key lookup), so
+    # the whole materialised test -- passages and all -- never leaves the database.
+    rows = queryset.values(
+        "slug", "skill", "title", "description", "difficulty", "time_limit_minutes",
+        "pack_position", "pack_label", "published_payload__questionCount",
+        "pack__slug", "pack__title", "pack__description", "pack__order",
+    ).order_by("skill", "pack__order", "pack_position", "title")
+
+    return [
+        {
+            "id": row["slug"],
+            "skill": row["skill"],
+            "title": row["title"],
+            "description": row["description"],
+            "difficulty": row["difficulty"],
+            "timeLimitMinutes": row["time_limit_minutes"],
+            "questionCount": row["published_payload__questionCount"] or 0,
+            "pack": (
+                {
+                    "id": row["pack__slug"],
+                    "title": row["pack__title"],
+                    "description": row["pack__description"],
+                    "order": row["pack__order"],
+                }
+                if row["pack__slug"]
+                else None
+            ),
+            "packPosition": row["pack_position"],
+            "packLabel": row["pack_label"],
+        }
+        for row in rows
+    ]
 
 
 @extend_schema(
@@ -55,42 +91,11 @@ def test_list(request):
             return Response({"detail": f"Unknown skill {skill!r}."}, status=400)
         queryset = queryset.filter(skill=skill)
 
-    rows = queryset.values(
-        "slug", "skill", "title", "description", "difficulty", "time_limit_minutes", "published_at",
-        "pack_position", "pack_label",
-        "pack__slug", "pack__title", "pack__description", "pack__order",
-    ).order_by("skill", "pack__order", "pack_position", "title")
-
-    counts = {
-        test.slug: test.published_payload.get("questionCount", 0)
-        for test in queryset.only("slug", "published_payload")
-    }
-
-    results = [
-        {
-            "id": row["slug"],
-            "skill": row["skill"],
-            "title": row["title"],
-            "description": row["description"],
-            "difficulty": row["difficulty"],
-            "timeLimitMinutes": row["time_limit_minutes"],
-            "questionCount": counts.get(row["slug"], 0),
-            "pack": (
-                {
-                    "id": row["pack__slug"],
-                    "title": row["pack__title"],
-                    "description": row["pack__description"],
-                    "order": row["pack__order"],
-                }
-                if row["pack__slug"]
-                else None
-            ),
-            "packPosition": row["pack_position"],
-            "packLabel": row["pack_label"],
-        }
-        for row in rows
-    ]
-
+    results = cached_list(
+        f"tests:{skill or 'all'}",
+        fingerprint(_published(), Test.objects.all(), Pack.objects.all()),
+        lambda: _list_rows(queryset),
+    )
     response = Response({"count": len(results), "results": results})
     return cache_public(response, max_age=LIST_MAX_AGE)
 
