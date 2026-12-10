@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.accounts.models import StaffAuditAction, StaffAuditEvent
+from apps.accounts.models import DashboardSection, StaffAuditAction
 
 
 class Command(BaseCommand):
@@ -29,10 +29,12 @@ class Command(BaseCommand):
             return
         user.is_staff = user.is_superuser = user.is_active = True
         user.save(update_fields=["is_staff", "is_superuser", "is_active"])
-        StaffAuditEvent.objects.create(
-            target=user,
-            target_email=user.email,
-            action=StaffAuditAction.ROLE,
-            detail="Super admin (make_super_admin command)",
+        from apps.dashboard import audit
+
+        audit.note(
+            user,
+            StaffAuditAction.ROLE,
+            "Super admin (make_super_admin command)",
+            section=DashboardSection.STAFF,
         )
         self.stdout.write(self.style.SUCCESS(f"{user.email} is now a super admin."))

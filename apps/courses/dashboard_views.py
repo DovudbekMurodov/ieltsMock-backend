@@ -18,7 +18,9 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.accounts.models import StaffAuditAction
 from apps.accounts.tokens import revoke_all_for_user
+from apps.dashboard import audit
 from apps.dashboard.access import staff_required
 from apps.dashboard.nav import page_context
 
@@ -432,7 +434,9 @@ def course_import(request):
                 problems = [f"JSON xato: {cause.msg} (line {cause.lineno}, column {cause.colno})."]
             else:
                 try:
-                    level, count = import_course(document)
+                    with audit.bulk(action=StaffAuditAction.IMPORTED, detail="JSON import") as log:
+                        level, count = import_course(document)
+                        log["obj"], log["count"] = level, count
                 except CourseImportError as rejected:
                     problems = rejected.problems
                 else:

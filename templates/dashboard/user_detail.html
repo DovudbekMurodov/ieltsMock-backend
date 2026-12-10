@@ -1,5 +1,5 @@
 {% extends "dashboard/base.html" %}
-{% load icons %}
+{% load icons audit_tags %}
 {% load charts %}
 {% block title %}{{ student.email|default:student }}{% endblock %}
 {% block eyebrow %}
@@ -65,4 +65,5 @@
     </tbody>
   </table>
 </div>
+{% history student %}
 {% endblock %}

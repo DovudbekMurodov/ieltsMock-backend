@@ -75,6 +75,7 @@ def build_nav(request):
             [
                 item("Users", SECTIONS["users"], "users"),
                 item("EnglishUp course", "dashboard:course-panel", "graduation-cap", blocked),
+                item("Faoliyat log", "dashboard:activity-log", "scroll-text"),
             ],
         ),
         (

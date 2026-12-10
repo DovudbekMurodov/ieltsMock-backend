@@ -44,6 +44,7 @@ PAGE_SECTIONS = {
     "user-list": DashboardSection.STUDENTS,
     "user-detail": DashboardSection.STUDENTS,
     "course-access": DashboardSection.COURSE,
+    "activity-log": DashboardSection.LOG,
 }
 
 # Then by prefix. Anything matched by neither needs a super admin, so a new

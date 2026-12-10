@@ -1,0 +1,14 @@
+{% load icons %}
+{% if can_see %}
+<section class="card mt-6" aria-labelledby="history-h">
+  <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+    <h2 id="history-h" class="flex items-center gap-1.5 text-sm font-bold text-gray-900">{% icon "history" size=15 class="text-coral-600" %}Tarix</h2>
+    <a href="{% url 'dashboard:activity-log' %}?type={{ object_type|urlencode }}&q={{ object_id }}" class="text-xs font-semibold text-coral-600 hover:text-coral-700">Full log</a>
+  </div>
+  {% for event in events %}
+    {% include "dashboard/partials/activity_row.html" with compact=True %}
+  {% empty %}
+    <p class="px-4 py-6 text-center text-sm text-gray-400">No staff changes recorded yet.</p>
+  {% endfor %}
+</section>
+{% endif %}

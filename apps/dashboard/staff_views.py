@@ -44,15 +44,10 @@ SECTION_LABELS = dict(DashboardSection.choices)
 
 
 def audit(actor, target, action, detail=""):
-    StaffAuditEvent.objects.create(
-        actor=actor,
-        actor_email=(actor.email or str(actor)) if actor else "",
-        target=target,
-        # Telegram-only accounts have no email.
-        target_email=target.email or str(target),
-        action=action,
-        detail=detail[:300],
-    )
+    """A named staff-account change; field diffs join it from the signals."""
+    from . import audit as activity
+
+    activity.note(target, action, detail, section=DashboardSection.STAFF)
 
 
 def stored_sections(user):

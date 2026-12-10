@@ -22,10 +22,12 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import slugify
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.accounts.models import StaffAuditAction
 from apps.content.models import Pack, PackAccess, Test
 from apps.speaking.models import SpeakingTopic
 from apps.writing.models import WritingTask
 
+from . import audit
 from .folder_permission import folder_manager_required
 from .nav import page_context
 
@@ -308,6 +310,7 @@ def folder_reorder(request, pk, direction):
             pack.order = n
             pack.updated_at = now
         Pack.objects.bulk_update(siblings, ["order", "updated_at"])
+    audit.note(folder, StaffAuditAction.REORDERED, f"moved {direction}")
     return back(request, list_url(folder.skill))
 
 
@@ -332,7 +335,14 @@ def folder_delete(request, pk):
                 target = get_object_or_404(
                     Pack.objects.exclude(pk=folder.pk), pk=target_key, skill=skill
                 )
-            append_to(target, items.order_by(*item_order(skill)), skill)
+            moved = append_to(target, items.order_by(*item_order(skill)), skill)
+            audit.note(
+                target,
+                StaffAuditAction.BULK,
+                f"moved here from deleted folder “{folder.title}”",
+                count=moved,
+                label=f"No folder ({skill})",
+            )
         title = folder.title
         folder.delete()
     messages.success(request, f"“{title}” papkasi o'chirildi.")
@@ -356,6 +366,13 @@ def items_move(request, skill):
         if target is not None:
             moving = moving.exclude(pack=target)
         moved = append_to(target, moving, skill)
+        audit.note(
+            target,
+            StaffAuditAction.BULK,
+            "items moved in",
+            count=moved,
+            label=f"No folder ({skill})",
+        )
     where = f"“{target.title}”" if target else "Papkasiz"
     messages.success(request, f"{moved} ta element {where} ga ko'chirildi.")
     return back(request, list_url(skill))
@@ -404,6 +421,14 @@ def access_add(request, pk):
         ignore_conflicts=True,
     )
     if fresh:
+        granted = ", ".join(sorted(u.email or str(u) for u in fresh.values()))
+        audit.note(
+            folder,
+            StaffAuditAction.PERMISSION,
+            f"access granted: {granted}",
+            count=len(fresh),
+            changes={"fields": {"access": [None, granted[:500]]}},
+        )
         messages.success(request, f"{len(fresh)} ta foydalanuvchiga ruxsat berildi.")
     elif found:
         messages.success(request, "Bu foydalanuvchilarda ruxsat allaqachon bor.")

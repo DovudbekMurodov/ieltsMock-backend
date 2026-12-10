@@ -19,6 +19,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
+from apps.accounts.models import StaffAuditAction
 from apps.common.caching import bump_content_version
 from apps.common.models import PublishStatus
 from apps.content.enums import (
@@ -43,6 +44,7 @@ from apps.content.models import (
 from apps.content.passage import editor_html, is_lettered, save_passage
 from apps.content.publishing import build_block, publish_test
 
+from . import audit
 from .access import staff_required
 from .forms import (
     AnswerKeyForm,
@@ -246,6 +248,11 @@ def test_publish(request, pk):
 def test_unpublish(request, pk):
     test = get_object_or_404(Test, pk=pk)
     Test.objects.filter(pk=pk).update(status=PublishStatus.DRAFT)
+    audit.note(
+        test,
+        StaffAuditAction.UNPUBLISHED,
+        changes={"fields": {"status": [test.status, PublishStatus.DRAFT.value]}},
+    )
     bump_content_version()
     messages.success(request, f"{test.title} is back to draft and no longer served.")
     return redirect("dashboard:test-edit", pk=pk)
@@ -526,6 +533,7 @@ def answer_set(request, pk):
                 AnswerKey(question=question, value=value, order=index)
                 for index, value in enumerate(values)
             )
+            audit.touch(AnswerKey(question=question), "added", len(values))
 
     return saved()
 
@@ -610,6 +618,7 @@ def reorder(request, model, pk):
 
         test = parent.test if isinstance(parent, Section) else parent.section.test
         _renumber(test)
+    audit.note(test, StaffAuditAction.REORDERED, f"{model} order", count=len(ordered))
 
     return saved("reordered")
 
@@ -648,7 +657,9 @@ def test_import(request):
                 ]
             else:
                 try:
-                    test = import_test(raw, created_by=request.user)
+                    with audit.bulk(action=StaffAuditAction.IMPORTED, detail="JSON import") as log:
+                        test = import_test(raw, created_by=request.user)
+                        log["obj"], log["count"] = test, test.questions.count()
                 except ContentImportError as rejected:
                     problems = rejected.problems
                 else:
