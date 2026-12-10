@@ -9,6 +9,7 @@ def pack_payload(pack) -> dict | None:
         "title": pack.title,
         "description": pack.description,
         "order": pack.order,
+        "visibility": pack.visibility,
     }
 
 

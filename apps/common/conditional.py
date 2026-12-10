@@ -9,8 +9,12 @@ query in total, and a 304 never reaches the view body at all.
 CACHE_ATTR = "_conditional_cache"
 
 
-def make_conditional_funcs(lookup):
-    """Build (etag_func, last_modified_func) from ``lookup(slug) -> (etag, modified)``."""
+def make_conditional_funcs(lookup, *, with_request=False):
+    """Build (etag_func, last_modified_func) from ``lookup(slug) -> (etag, modified)``.
+
+    ``with_request=True`` passes the request first, for lookups whose answer
+    depends on who asks (a private folder's test is absent for most readers).
+    """
 
     def fetch(request, slug):
         cache = getattr(request, CACHE_ATTR, None)
@@ -18,7 +22,7 @@ def make_conditional_funcs(lookup):
             cache = {}
             setattr(request, CACHE_ATTR, cache)
         if slug not in cache:
-            cache[slug] = lookup(slug)
+            cache[slug] = lookup(request, slug) if with_request else lookup(slug)
         return cache[slug]
 
     def etag_func(request, slug):

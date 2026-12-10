@@ -31,6 +31,7 @@ def test_list_items_carry_their_pack_and_follow_pack_order(seeded_content, clien
         "title": "Volume 1",
         "description": "",
         "order": 0,
+        "visibility": "public",
     }
     assert packed[0]["packPosition"] == 1
     assert packed[0]["packLabel"] == "Test 1"

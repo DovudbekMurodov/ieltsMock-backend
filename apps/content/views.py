@@ -13,9 +13,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.common.conditional import make_conditional_funcs
-from apps.common.middleware import cache_public
 from apps.common.models import PublishStatus
 
+from .access import cache_for_viewer, visible_q
 from .enums import Skill
 from .models import Test
 
@@ -24,16 +24,20 @@ DETAIL_MAX_AGE = 60
 DETAIL_STALE_WHILE_REVALIDATE = 600
 
 
-def _published():
-    return Test.objects.filter(status=PublishStatus.PUBLISHED, published_payload__isnull=False)
+def _published(request):
+    return Test.objects.filter(
+        visible_q(request.user), status=PublishStatus.PUBLISHED, published_payload__isnull=False
+    )
 
 
-def _lookup(slug):
-    row = _published().filter(slug=slug).values_list("payload_etag", "published_at").first()
+def _lookup(request, slug):
+    row = (
+        _published(request).filter(slug=slug).values_list("payload_etag", "published_at").first()
+    )
     return row if row else (None, None)
 
 
-_detail_etag, _detail_last_modified = make_conditional_funcs(_lookup)
+_detail_etag, _detail_last_modified = make_conditional_funcs(_lookup, with_request=True)
 
 
 @extend_schema(
@@ -47,7 +51,7 @@ _detail_etag, _detail_last_modified = make_conditional_funcs(_lookup)
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def test_list(request):
-    queryset = _published()
+    queryset = _published(request)
 
     skill = request.query_params.get("skill")
     if skill:
@@ -58,7 +62,7 @@ def test_list(request):
     rows = queryset.values(
         "slug", "skill", "title", "description", "difficulty", "time_limit_minutes", "published_at",
         "pack_position", "pack_label",
-        "pack__slug", "pack__title", "pack__description", "pack__order",
+        "pack__slug", "pack__title", "pack__description", "pack__order", "pack__visibility",
     ).order_by("skill", "pack__order", "pack_position", "title")
 
     counts = {
@@ -81,6 +85,7 @@ def test_list(request):
                     "title": row["pack__title"],
                     "description": row["pack__description"],
                     "order": row["pack__order"],
+                    "visibility": row["pack__visibility"],
                 }
                 if row["pack__slug"]
                 else None
@@ -92,7 +97,7 @@ def test_list(request):
     ]
 
     response = Response({"count": len(results), "results": results})
-    return cache_public(response, max_age=LIST_MAX_AGE)
+    return cache_for_viewer(response, request, max_age=LIST_MAX_AGE)
 
 
 @extend_schema(
@@ -109,11 +114,12 @@ def test_list(request):
 @condition(etag_func=_detail_etag, last_modified_func=_detail_last_modified)
 def test_detail(request, slug):
     payload = get_object_or_404(
-        _published().values_list("published_payload", flat=True), slug=slug
+        _published(request).values_list("published_payload", flat=True), slug=slug
     )
     response = Response(payload)
-    return cache_public(
+    return cache_for_viewer(
         response,
+        request,
         max_age=DETAIL_MAX_AGE,
         stale_while_revalidate=DETAIL_STALE_WHILE_REVALIDATE,
     )
