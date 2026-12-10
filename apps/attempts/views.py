@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from apps.accounts.guest import ensure_guest_id, read_guest_id, set_guest_cookie
 from apps.common.models import PublishStatus
 from apps.common.throttles import AnonWriteThrottle, WriteThrottle
+from apps.content.access import visible_q
 from apps.content.models import Question, Test
 from apps.grading import bands
 
@@ -65,7 +66,7 @@ def start(request):
     serializer.is_valid(raise_exception=True)
 
     test = get_object_or_404(
-        Test.objects.filter(status=PublishStatus.PUBLISHED),
+        Test.objects.filter(visible_q(request.user), status=PublishStatus.PUBLISHED),
         slug=serializer.validated_data["testId"],
     )
 

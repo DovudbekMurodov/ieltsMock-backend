@@ -14,9 +14,9 @@ from rest_framework.response import Response
 
 from apps.common.conditional import make_conditional_funcs
 from apps.common.listcache import cached_list, fingerprint
-from apps.common.middleware import cache_public
 from apps.common.models import PublishStatus
 
+from .access import cache_for_viewer, visible_payloads, visible_q
 from .enums import Skill
 from .models import Pack, Test
 
@@ -29,21 +29,37 @@ def _published():
     return Test.objects.filter(status=PublishStatus.PUBLISHED, published_payload__isnull=False)
 
 
-def _lookup(slug):
-    row = _published().filter(slug=slug).values_list("payload_etag", "published_at").first()
+def _lookup(request, slug):
+    row = (
+        _published()
+        .filter(visible_q(request.user), slug=slug)
+        .values_list("payload_etag", "published_at")
+        .first()
+    )
     return row if row else (None, None)
 
 
-_detail_etag, _detail_last_modified = make_conditional_funcs(_lookup)
+_detail_etag, _detail_last_modified = make_conditional_funcs(_lookup, with_request=True)
 
 
 def _list_rows(queryset):
     # questionCount is read out of the payload by Postgres (a JSON key lookup), so
     # the whole materialised test -- passages and all -- never leaves the database.
     rows = queryset.values(
-        "slug", "skill", "title", "description", "difficulty", "time_limit_minutes",
-        "pack_position", "pack_label", "published_payload__questionCount",
-        "pack__slug", "pack__title", "pack__description", "pack__order",
+        "slug",
+        "skill",
+        "title",
+        "description",
+        "difficulty",
+        "time_limit_minutes",
+        "pack_position",
+        "pack_label",
+        "published_payload__questionCount",
+        "pack__slug",
+        "pack__title",
+        "pack__description",
+        "pack__order",
+        "pack__visibility",
     ).order_by("skill", "pack__order", "pack_position", "title")
 
     return [
@@ -61,6 +77,7 @@ def _list_rows(queryset):
                     "title": row["pack__title"],
                     "description": row["pack__description"],
                     "order": row["pack__order"],
+                    "visibility": row["pack__visibility"],
                 }
                 if row["pack__slug"]
                 else None
@@ -96,8 +113,9 @@ def test_list(request):
         fingerprint(_published(), Test.objects.all(), Pack.objects.all()),
         lambda: _list_rows(queryset),
     )
+    results = visible_payloads(results, request.user)
     response = Response({"count": len(results), "results": results})
-    return cache_public(response, max_age=LIST_MAX_AGE)
+    return cache_for_viewer(response, request, max_age=LIST_MAX_AGE)
 
 
 @extend_schema(
@@ -114,11 +132,13 @@ def test_list(request):
 @condition(etag_func=_detail_etag, last_modified_func=_detail_last_modified)
 def test_detail(request, slug):
     payload = get_object_or_404(
-        _published().values_list("published_payload", flat=True), slug=slug
+        _published().filter(visible_q(request.user)).values_list("published_payload", flat=True),
+        slug=slug,
     )
     response = Response(payload)
-    return cache_public(
+    return cache_for_viewer(
         response,
+        request,
         max_age=DETAIL_MAX_AGE,
         stale_while_revalidate=DETAIL_STALE_WHILE_REVALIDATE,
     )

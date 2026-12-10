@@ -13,6 +13,7 @@ from apps.analytics import events
 from apps.analytics.tracking import record
 from apps.common.models import PublishStatus
 from apps.common.throttles import AnonWriteThrottle, WriteThrottle
+from apps.content.access import visible_q
 
 from .models import (
     RevealPolicy,
@@ -99,7 +100,7 @@ def start(request):
     serializer.is_valid(raise_exception=True)
 
     task = get_object_or_404(
-        WritingTask.objects.filter(status=PublishStatus.PUBLISHED),
+        WritingTask.objects.filter(visible_q(request.user), status=PublishStatus.PUBLISHED),
         slug=serializer.validated_data["taskId"],
     )
     user = request.user if request.user.is_authenticated else None
