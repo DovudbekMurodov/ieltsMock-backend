@@ -9,6 +9,7 @@ from apps.speaking import session_views as speaking_sessions
 from apps.speaking import views as speaking_views
 from apps.vocabulary import folder_views
 from apps.vocabulary import review_views as srs_views
+from apps.vocabulary import stats_views as vocab_stats
 from apps.vocabulary import views as vocabulary_views
 from apps.writing import submission_views as writing_submissions
 from apps.writing import views as writing_views
@@ -65,6 +66,15 @@ urlpatterns = [
         "vocabulary/folders/<int:pk>/words/<int:word_pk>/",
         folder_views.word_detail,
         name="word-folder-word",
+    ),
+    # Also before the slug route, for the same reason.
+    path("vocabulary/card-results/", vocab_stats.card_results, name="vocab-card-results"),
+    path("vocabulary/stats/", vocab_stats.stats, name="vocab-stats"),
+    path("vocabulary/mistakes/", vocab_stats.mistakes, name="vocab-mistakes"),
+    path(
+        "vocabulary/mistakes/learned/",
+        vocab_stats.mistake_learned,
+        name="vocab-mistake-learned",
     ),
     path("vocabulary/<slug:slug>/", vocabulary_views.section_detail, name="vocabulary-detail"),
 ]
