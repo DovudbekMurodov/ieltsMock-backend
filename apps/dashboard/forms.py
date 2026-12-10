@@ -1,5 +1,6 @@
 from django import forms
 
+from apps.content.enums import EvidenceSource
 from apps.content.models import AnswerKey, Option, Question, QuestionGroup, Section, Test
 from apps.content.slugs import unique_slug
 from apps.speaking.models import SpeakingCueCard, SpeakingItem, SpeakingTopic
@@ -74,11 +75,30 @@ class QuestionGroupForm(forms.ModelForm):
 class QuestionForm(forms.ModelForm):
     class Meta:
         model = Question
-        fields = ("prompt", "explanation")
+        fields = ("prompt", "explanation", "evidence_quote")
         widgets = {
             "prompt": forms.Textarea(attrs={**TEXTAREA, "rows": 2}),
             "explanation": forms.Textarea(attrs={**TEXTAREA, "rows": 2}),
+            "evidence_quote": forms.Textarea(attrs={**TEXTAREA, "rows": 2}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The row form posts only the fields it shows; one without the
+        # evidence box must not wipe the evidence.
+        if self.is_bound and "evidence_quote" not in self.data:
+            self.fields.pop("evidence_quote")
+
+    def save(self, commit=True):
+        question = super().save(commit=False)
+        # Any hand edit, clearing included, is staff's call from then on: the
+        # evidence backfill leaves it alone.
+        if "evidence_quote" in self.changed_data:
+            question.evidence_quote = question.evidence_quote.strip()
+            question.evidence_source = EvidenceSource.STAFF
+        if commit:
+            question.save()
+        return question
 
 
 class OptionForm(forms.ModelForm):

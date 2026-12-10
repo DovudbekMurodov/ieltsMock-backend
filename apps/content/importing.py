@@ -286,4 +286,11 @@ def import_test(raw: dict, *, created_by=None) -> Test:
                 option = options[raw_question["answer"]]
                 AnswerKey.objects.create(question=question, option=option, value=option.text)
 
+    if skill == Skill.READING:
+        # A full paper pasted as one passage arrives as one section; split it
+        # into its passages now, while the import is still a draft.
+        from .splitting import apply_plan, plan_test
+
+        apply_plan(plan_test(test))
+
     return test

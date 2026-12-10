@@ -47,6 +47,10 @@ class TestAttempt(TimeStampedModel):
     submitted_at = models.DateTimeField(null=True, blank=True)
     last_activity_at = models.DateTimeField(default=timezone.now)
     duration_seconds = models.PositiveIntegerField(null=True, blank=True)
+    # Seconds past the time limit at submission. Reading lets the clock run
+    # on below zero instead of submitting for the candidate, so the overtime
+    # is recorded rather than prevented.
+    overtime_seconds = models.PositiveIntegerField(default=0)
 
     raw_score = models.PositiveSmallIntegerField(null=True, blank=True)
     raw_total = models.PositiveSmallIntegerField(null=True, blank=True)

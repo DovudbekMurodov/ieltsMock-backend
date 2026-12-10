@@ -65,3 +65,12 @@ class BlockKind(models.TextChoices):
     SECTION = "section", "Title"
     HEADING = "heading", "Heading"
     RULE = "rule", "Divider"
+
+
+class EvidenceSource(models.TextChoices):
+    """Where a question's evidence quote came from, most trusted first."""
+
+    STAFF = "staff", "Set by staff"
+    EXCERPT = "excerpt", "Solution excerpt"
+    EXPLANATION = "explanation", "Quoted in the explanation"
+    AUTO = "auto", "Matched automatically"

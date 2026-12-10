@@ -12,6 +12,7 @@ from apps.content.models import Question, Test
 from apps.grading import bands
 
 from .models import AttemptStatus, TestAttempt
+from .review import review_sections
 from .serializers import (
     AttemptResultSerializer,
     AttemptSerializer,
@@ -119,6 +120,7 @@ def submit(request, pk):
         "rawTotal": attempt.raw_total,
         "percent": str(attempt.percent),
         "durationSeconds": attempt.duration_seconds,
+        "overtimeSeconds": attempt.overtime_seconds,
         "reviewUrl": f"/api/v1/attempts/{attempt.id}/review/",
         **bands.payload(
             bands.BandEstimate(
@@ -158,6 +160,7 @@ def review(request, pk):
         .order_by("number")
     )
     answers = {a.question_id: a for a in attempt.answers.all()}
+    sections, locate = review_sections(attempt.test)
 
     items = []
     for question in questions:
@@ -168,11 +171,14 @@ def review(request, pk):
                 "questionId": question.id,
                 "number": question.number,
                 "type": question.group.type,
+                "sectionId": question.group.section_id,
                 "prompt": question.prompt,
                 "yourAnswer": answer.raw_value if answer else "",
+                "answered": bool(answer and answer.raw_value.strip()),
                 "isCorrect": bool(answer and answer.is_correct),
                 "correctAnswers": [k.value for k in keys],
                 "explanation": question.explanation,
+                "evidence": locate(question),
             }
         )
 
@@ -186,6 +192,9 @@ def review(request, pk):
             "rawScore": attempt.raw_score,
             "rawTotal": attempt.raw_total,
             "percent": str(attempt.percent) if attempt.percent is not None else None,
+            "timeLimitMinutes": attempt.test.time_limit_minutes,
+            "durationSeconds": attempt.duration_seconds,
+            "overtimeSeconds": attempt.overtime_seconds,
             **bands.payload(
                 bands.BandEstimate(
                     band=attempt.band,
@@ -197,6 +206,7 @@ def review(request, pk):
                 )
             ),
             "questions": items,
+            "sections": sections,
         }
     )
 
@@ -226,6 +236,7 @@ def my_attempts(request):
             "bandConfidence": a.band_confidence,
             "submittedAt": a.submitted_at,
             "durationSeconds": a.duration_seconds,
+            "overtimeSeconds": a.overtime_seconds,
         }
         for a in attempts
     ]

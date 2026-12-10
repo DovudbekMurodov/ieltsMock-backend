@@ -19,6 +19,22 @@
     <textarea name="prompt" rows="2" class="input text-sm mb-2"
               placeholder="Question prompt" aria-label="Prompt">{{ question.prompt }}</textarea>
     <input type="hidden" name="explanation" value="{{ question.explanation }}">
+    <details class="mb-2 text-xs"{% if question.evidence_source == "staff" %} open{% endif %}>
+      <summary class="cursor-pointer text-gray-400 hover:text-gray-600">
+        Answer location
+        {% if question.evidence_quote %}
+          <span class="ml-1 rounded bg-gray-100 px-1 text-[10px] text-gray-500">{{ question.get_evidence_source_display|default:"set" }}</span>
+        {% else %}
+          <span class="ml-1 text-[10px] text-gray-300">none</span>
+        {% endif %}
+      </summary>
+      <textarea name="evidence_quote" rows="2" class="input text-xs mt-1"
+                placeholder="Paste the exact words from the passage or transcript that give the answer"
+                aria-label="Answer location quote">{{ question.evidence_quote }}</textarea>
+      <p class="mt-1 text-[10px] text-gray-400">
+        Highlighted in the student's review. Copy it word for word from the text; leave empty to show nothing. Your edit is kept when evidence is recomputed.
+      </p>
+    </details>
   </form>
 
   {% if group.type == "tfng" %}

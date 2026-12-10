@@ -14,8 +14,31 @@ from apps.grading.scoring import score_attempt
 from .models import AttemptAnswer, AttemptStatus, TestAttempt
 
 # A submit that arrives slightly late is almost always a slow network rather
-# than cheating, so accept it silently within the grace window.
+# than cheating, so a few seconds past the limit are not counted as overtime.
 GRACE_SECONDS = 15
+
+# Reading does not submit for the candidate when the clock reaches zero: it
+# warns once and keeps counting below zero, and the candidate submits when
+# ready. The attempt stays open for overtime up to this many time limits
+# (2 = one full extra time limit); only then does expire_attempts close it.
+HARD_CAP_FACTOR = 2
+
+
+def time_limit_end(attempt):
+    """When the time limit ran out: the moment the timer shows 00:00."""
+    return attempt.started_at + timedelta(minutes=attempt.test.time_limit_minutes)
+
+
+def hard_deadline(attempt):
+    """After this an open attempt is abandoned, not in overtime."""
+    return attempt.started_at + timedelta(
+        minutes=attempt.test.time_limit_minutes * HARD_CAP_FACTOR
+    )
+
+
+def overtime_seconds(attempt, at) -> int:
+    late = (at - time_limit_end(attempt)).total_seconds()
+    return int(late) if late > GRACE_SECONDS else 0
 
 
 class AttemptClosed(RuntimeError):
@@ -41,8 +64,12 @@ def start_attempt(test, *, user=None, guest_id=None) -> TestAttempt:
         .order_by("-started_at")
         .first()
     )
-    if open_attempt and open_attempt.seconds_remaining > 0:
-        return open_attempt
+    if open_attempt:
+        # Still open in overtime is still open: a reload at -02:00 must come
+        # back to the same attempt, not quietly start a fresh one.
+        if timezone.now() < hard_deadline(open_attempt):
+            return open_attempt
+        submit_attempt(open_attempt)
 
     now = timezone.now()
     attempt = TestAttempt.objects.create(
@@ -52,7 +79,9 @@ def start_attempt(test, *, user=None, guest_id=None) -> TestAttempt:
         test_version=test.version,
         band_scale=bands.default_scale(test.skill),
         started_at=now,
-        expires_at=now + timedelta(minutes=test.time_limit_minutes, seconds=GRACE_SECONDS),
+        # The deadline the timer counts to. No grace folded in any more: a late
+        # submit is accepted and the grace is applied when overtime is measured.
+        expires_at=now + timedelta(minutes=test.time_limit_minutes),
         last_activity_at=now,
     )
     record(
@@ -71,6 +100,8 @@ def save_answers(attempt, entries: list[dict]) -> int:
     """Upsert answers. Idempotent, so a retried autosave is harmless."""
     if not attempt.is_open:
         raise AttemptClosed("This attempt has already been submitted.")
+    if timezone.now() > hard_deadline(attempt):
+        raise AttemptClosed("This attempt ran past its time and is closed.")
 
     questions = {
         q.id: q
@@ -113,9 +144,12 @@ def save_answers(attempt, entries: list[dict]) -> int:
 def submit_attempt(attempt) -> TestAttempt:
     """Score and close. Re-running on a closed attempt re-scores in place."""
     now = timezone.now()
-    # A late submit is recorded as such rather than refused -- refusing would
-    # throw away the work over a network hiccup.
-    late = now > attempt.expires_at
+    first_close = attempt.submitted_at is None
+    # A late submit is accepted and its overtime recorded. Only an attempt
+    # nobody submitted before the hard cap counts as expired; it is closed at
+    # the cap, so a sweep that runs hours later does not inflate its duration.
+    late = now > hard_deadline(attempt)
+    closed_at = min(now, hard_deadline(attempt))
 
     result = score_attempt(attempt)
     estimate = bands.estimate(result.raw_score, result.raw_total, attempt.band_scale)
@@ -128,8 +162,12 @@ def submit_attempt(attempt) -> TestAttempt:
             answer.normalized_value = outcome.normalized
             answer.save(update_fields=["is_correct", "normalized_value"])
 
-    attempt.status = AttemptStatus.EXPIRED if late else AttemptStatus.SUBMITTED
-    attempt.submitted_at = attempt.submitted_at or now
+    if first_close:
+        attempt.status = AttemptStatus.EXPIRED if late else AttemptStatus.SUBMITTED
+    late = attempt.status == AttemptStatus.EXPIRED
+    attempt.submitted_at = attempt.submitted_at or closed_at
+    if first_close:
+        attempt.overtime_seconds = overtime_seconds(attempt, attempt.submitted_at)
     attempt.duration_seconds = int((attempt.submitted_at - attempt.started_at).total_seconds())
     attempt.raw_score = result.raw_score
     attempt.raw_total = result.raw_total
@@ -153,6 +191,7 @@ def submit_attempt(attempt) -> TestAttempt:
             "rawTotal": result.raw_total,
             "band": str(attempt.band) if attempt.band is not None else None,
             "durationSeconds": attempt.duration_seconds,
+            "overtimeSeconds": attempt.overtime_seconds,
         },
     )
     return attempt
@@ -171,11 +210,15 @@ def claim_guest_attempts(user, guest_id) -> int:
 def expire_stale_attempts(before=None) -> int:
     """Close attempts whose clock ran out and were never submitted."""
     cutoff = before or timezone.now()
+    # expires_at is only the time limit; an attempt past it may be a reading
+    # candidate still working in overtime. Close only those past the hard cap.
     stale = TestAttempt.objects.filter(
         status=AttemptStatus.IN_PROGRESS, expires_at__lt=cutoff
-    )
+    ).select_related("test")
     count = 0
     for attempt in stale:
+        if hard_deadline(attempt) >= cutoff:
+            continue
         submit_attempt(attempt)
         count += 1
     return count

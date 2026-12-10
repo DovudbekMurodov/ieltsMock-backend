@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 
@@ -16,6 +17,12 @@ class SaveAnswersSerializer(serializers.Serializer):
     answers = AnswerEntrySerializer(many=True)
 
 
+class SavedAnswerSerializer(serializers.Serializer):
+    questionId = serializers.IntegerField()
+    value = serializers.CharField(allow_blank=True)
+    optionId = serializers.IntegerField(allow_null=True)
+
+
 class AttemptSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     token = serializers.UUIDField()
@@ -25,6 +32,29 @@ class AttemptSerializer(serializers.Serializer):
     startedAt = serializers.DateTimeField(source="started_at")
     expiresAt = serializers.DateTimeField(source="expires_at")
     secondsRemaining = serializers.IntegerField(source="seconds_remaining")
+    # Reading may run into overtime until this moment; the timer counts below
+    # zero towards it.
+    closesAt = serializers.SerializerMethodField()
+    # Answers already saved, so a reload mid-test shows them again instead of
+    # a blank paper that looks like lost work.
+    answers = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.DateTimeField())
+    def get_closesAt(self, attempt):
+        from .services import hard_deadline
+
+        return serializers.DateTimeField().to_representation(hard_deadline(attempt))
+
+    @extend_schema_field(SavedAnswerSerializer(many=True))
+    def get_answers(self, attempt):
+        return [
+            {
+                "questionId": a.question_id,
+                "value": a.raw_value,
+                "optionId": a.selected_option_id,
+            }
+            for a in attempt.answers.all()
+        ]
 
 
 class AttemptResultSerializer(serializers.Serializer):

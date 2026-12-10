@@ -102,7 +102,8 @@ def test_a_late_submission_is_recorded_as_expired(seeded_content, client, user):
         **headers,
     ).json()["id"]
 
-    with time_machine.travel(timezone.now() + timedelta(minutes=30)):
+    # Past the overtime cap (2x the 20-minute limit): expired, not overtime.
+    with time_machine.travel(timezone.now() + timedelta(minutes=45)):
         client.post(reverse("api:attempts:submit", args=[attempt_id]), **auth(client))
 
     assert Event.objects.filter(name=events.TEST_EXPIRED).exists()

@@ -47,8 +47,8 @@ def test_starting_an_attempt_sets_a_server_side_deadline(seeded_content, client,
 
     assert response.status_code == 201
     assert body["testId"] == SLUG
-    # 20 minutes plus the grace window; the client never decides this.
-    assert 1200 <= body["secondsRemaining"] <= 1215
+    # 20 minutes, set by the server; the client never decides this.
+    assert 1195 <= body["secondsRemaining"] <= 1200
 
 
 def test_restarting_resumes_the_open_attempt_rather_than_resetting_the_clock(
@@ -210,8 +210,10 @@ def test_submitting_after_the_deadline_is_accepted_but_flagged(seeded_content, c
         )
 
     assert response.status_code == 200
-    # Refusing would throw away 20 minutes of work over a slow network.
-    assert response.json()["status"] == AttemptStatus.EXPIRED
+    # Refusing would throw away 20 minutes of work over a slow network. Inside
+    # the overtime window it is an ordinary submission with overtime recorded.
+    assert response.json()["status"] == AttemptStatus.SUBMITTED
+    assert response.json()["overtimeSeconds"] >= 5 * 60 - 5
 
 
 def test_expire_stale_attempts_closes_abandoned_sittings(seeded_content, client, user):
@@ -348,3 +350,118 @@ def test_answer_keys_are_still_absent_from_the_delivery_payload(seeded_content, 
     assert gap_keys.exists()
     assert "correctAnswers" not in blob
     assert "answer" not in blob
+
+
+# --- overtime ------------------------------------------------------------------
+
+
+def test_a_reading_submit_in_overtime_is_accepted_and_records_the_overtime(
+    seeded_content, client, user
+):
+    attempt_id = start(client, **auth(client)).json()["id"]
+
+    # A 20-minute test, submitted at 21 minutes: overtime, not expired.
+    with time_machine.travel(timezone.now() + timezone.timedelta(minutes=21)):
+        response = client.post(reverse("api:attempts:submit", args=[attempt_id]), **auth(client))
+        review = client.get(reverse("api:attempts:review", args=[attempt_id]), **auth(client))
+
+    body = response.json()
+    assert response.status_code == 200
+    assert body["status"] == AttemptStatus.SUBMITTED
+    assert 55 <= body["overtimeSeconds"] <= 65
+    assert review.json()["overtimeSeconds"] == body["overtimeSeconds"]
+
+
+def test_a_submit_inside_the_grace_window_is_not_overtime(seeded_content, client, user):
+    attempt_id = start(client, **auth(client)).json()["id"]
+    with time_machine.travel(timezone.now() + timezone.timedelta(minutes=20, seconds=10)):
+        body = client.post(
+            reverse("api:attempts:submit", args=[attempt_id]), **auth(client)
+        ).json()
+    assert body["overtimeSeconds"] == 0
+
+
+def test_answers_still_save_during_overtime(seeded_content, client, user):
+    attempt_id = start(client, **auth(client)).json()["id"]
+    with time_machine.travel(timezone.now() + timezone.timedelta(minutes=30)):
+        response = client.patch(
+            reverse("api:attempts:save", args=[attempt_id]),
+            {"answers": correct_answers()[:1]},
+            content_type="application/json",
+            **auth(client),
+        )
+    assert response.status_code == 200
+    assert response.json()["secondsRemaining"] == 0
+
+
+def test_a_reload_in_overtime_resumes_the_same_attempt_with_its_answers(
+    seeded_content, client, user
+):
+    first = start(client, **auth(client)).json()
+    client.patch(
+        reverse("api:attempts:save", args=[first["id"]]),
+        {"answers": correct_answers()[:2]},
+        content_type="application/json",
+        **auth(client),
+    )
+    with time_machine.travel(timezone.now() + timezone.timedelta(minutes=25)):
+        again = start(client, **auth(client)).json()
+
+    assert again["id"] == first["id"]
+    assert len(again["answers"]) == 2
+    assert again["closesAt"] > again["expiresAt"]
+
+
+def test_expire_leaves_an_attempt_in_overtime_open(seeded_content, client, user):
+    from apps.attempts.services import expire_stale_attempts
+
+    attempt_id = start(client, **auth(client)).json()["id"]
+    with time_machine.travel(timezone.now() + timezone.timedelta(minutes=30)):
+        expire_stale_attempts()
+    assert TestAttempt.objects.get(pk=attempt_id).status == AttemptStatus.IN_PROGRESS
+
+
+def test_past_the_hard_cap_the_attempt_closes_at_the_cap(seeded_content, client, user):
+    from apps.attempts.services import expire_stale_attempts
+
+    attempt_id = start(client, **auth(client)).json()["id"]
+    with time_machine.travel(timezone.now() + timezone.timedelta(hours=5)):
+        expire_stale_attempts()
+
+    attempt = TestAttempt.objects.get(pk=attempt_id)
+    assert attempt.status == AttemptStatus.EXPIRED
+    # Closed at 2x the 20-minute limit, not five hours later.
+    assert attempt.duration_seconds == 40 * 60
+    assert attempt.overtime_seconds == 20 * 60
+
+
+def test_answers_are_refused_past_the_hard_cap(seeded_content, client, user):
+    attempt_id = start(client, **auth(client)).json()["id"]
+    with time_machine.travel(timezone.now() + timezone.timedelta(minutes=41)):
+        response = client.patch(
+            reverse("api:attempts:save", args=[attempt_id]),
+            {"answers": correct_answers()[:1]},
+            content_type="application/json",
+            **auth(client),
+        )
+    assert response.status_code == 409
+
+
+def test_review_carries_the_passage_and_located_evidence(seeded_content, client, user):
+    question = Question.objects.filter(test__slug=SLUG).order_by("number").first()
+    block = question.group.section.blocks.order_by("order").first()
+    words = block.text.replace("**", "").split()
+    question.evidence_quote = " ".join(words[:6])
+    question.save()
+
+    attempt_id = start(client, **auth(client)).json()["id"]
+    client.post(reverse("api:attempts:submit", args=[attempt_id]), **auth(client))
+    body = client.get(reverse("api:attempts:review", args=[attempt_id]), **auth(client)).json()
+
+    assert body["sections"] and body["sections"][0]["blocks"]
+    first = next(q for q in body["questions"] if q["questionId"] == question.id)
+    assert first["evidence"]["quote"] == question.evidence_quote
+    assert first["answered"] is False
+    # A quote the passage no longer contains shows nothing.
+    others = [q for q in body["questions"] if q["questionId"] != question.id]
+    assert all(q["evidence"] is None for q in others)

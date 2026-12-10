@@ -8,6 +8,7 @@ from .enums import (
     TFNG_VALUES,
     BlockKind,
     Difficulty,
+    EvidenceSource,
     MatchMode,
     OptionsScope,
     PlaybackPolicy,
@@ -301,6 +302,21 @@ class Question(models.Model):
     prompt = models.TextField()
     explanation = models.TextField(
         blank=True, help_text="Shown only in the post-submission review payload."
+    )
+    # Where the answer comes from: a verbatim quote of the passage or
+    # transcript, located again at review time. A quote rather than offsets,
+    # because the passage editor recreates block rows on every save and a
+    # number pointing into them would silently drift onto the wrong words.
+    evidence_quote = models.TextField(
+        blank=True,
+        help_text="Exact words from the passage/transcript that give the answer. "
+        "Shown highlighted in the review. Leave empty to show nothing.",
+    )
+    evidence_source = models.CharField(
+        max_length=12,
+        choices=EvidenceSource.choices,
+        blank=True,
+        help_text="Who set the evidence. Staff edits are never overwritten by the backfill.",
     )
 
     class Meta:
