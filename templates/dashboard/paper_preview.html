@@ -1,7 +1,8 @@
 {% extends "dashboard/base.html" %}
+{% load icons %}
 {% block title %}Paper · {{ item.title }}{% endblock %}
 {% block eyebrow %}
-  <a href="{{ item.back }}" class="text-sm text-gray-400 hover:text-coral-600">← Back to editor</a>
+  <a href="{{ item.back }}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}Back to editor</a>
 {% endblock %}
 {% block heading %}{{ item.title }}{% endblock %}
 {% block subheading %}

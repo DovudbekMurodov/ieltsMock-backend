@@ -1,7 +1,8 @@
 {% extends "dashboard/base.html" %}
+{% load icons %}
 {% block title %}{{ task.slug }}{% endblock %}
 {% block eyebrow %}
-  <a href="{% url 'dashboard:writing-list' %}" class="text-sm text-gray-400 hover:text-coral-600">← Writing</a>
+  <a href="{% url 'dashboard:writing-list' %}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}Writing</a>
 {% endblock %}
 {% block heading %}{{ task.get_type_display }}{% endblock %}
 {% block subheading %}
@@ -46,9 +47,9 @@
             <form method="post" action="{% url 'dashboard:hx-writing-answer' answer.pk %}">
               {% csrf_token %}
               <input type="hidden" name="_method" value="delete">
-              <button type="button" class="text-gray-300 hover:text-red-500 text-xs" aria-label="Delete model answer"
+              <button type="button" class="icon-btn icon-btn--danger" aria-label="Delete model answer"
                       hx-delete="{% url 'dashboard:hx-writing-answer' answer.pk %}"
-                      hx-confirm="Delete this model answer?">✕</button>
+                      hx-confirm="Delete this model answer?">{% icon "x" size=14 %}</button>
             </form>
           </div>
         </div>

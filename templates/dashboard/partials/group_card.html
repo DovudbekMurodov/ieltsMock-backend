@@ -1,18 +1,19 @@
+{% load icons %}
 {% load charts %}
 <div id="group-{{ group.pk }}" data-id="{{ group.pk }}" class="card p-5">
 
   <div class="flex items-center gap-2 mb-4">
-    <button type="button" data-drag-handle class="cursor-grab text-gray-300 hover:text-gray-500" aria-hidden="true">⠿</button>
+    <button type="button" data-drag-handle class="icon-btn cursor-grab" aria-hidden="true">{% icon "grip-vertical" size=16 %}</button>
     <span class="badge bg-coral-50 text-coral-600 border border-coral-200">{{ group.get_type_display }}</span>
     <span class="text-xs text-gray-400">{{ questions|length }} question{{ questions|length|pluralize }}</span>
     <div class="ml-auto flex items-center gap-1">
-      <button type="button" data-move="up" class="text-gray-300 hover:text-gray-600 px-1 text-xs" aria-label="Move group up">↑</button>
-      <button type="button" data-move="down" class="text-gray-300 hover:text-gray-600 px-1 text-xs" aria-label="Move group down">↓</button>
-      <button type="button" class="text-gray-300 hover:text-red-500 px-1 text-sm" aria-label="Delete group"
+      <button type="button" data-move="up" class="icon-btn" aria-label="Move group up">{% icon "arrow-up" size=14 %}</button>
+      <button type="button" data-move="down" class="icon-btn" aria-label="Move group down">{% icon "arrow-down" size=14 %}</button>
+      <button type="button" class="icon-btn icon-btn--danger" aria-label="Delete group"
               hx-delete="{% url 'dashboard:hx-group' group.pk %}"
               hx-confirm="Delete this group and every question in it?"
               hx-target="#group-{{ group.pk }}"
-              hx-swap="outerHTML">✕</button>
+              hx-swap="outerHTML">{% icon "x" size=14 %}</button>
     </div>
   </div>
 
@@ -56,9 +57,9 @@
                      hx-trigger="change, keyup changed delay:800ms"
                      hx-target="#group-{{ group.pk }}" hx-swap="outerHTML"
                      aria-label="Option {{ forloop.counter }}">
-              <button type="button" class="text-gray-300 hover:text-red-500 text-xs px-1" aria-label="Delete option"
+              <button type="button" class="icon-btn icon-btn--danger" aria-label="Delete option"
                       hx-delete="{% url 'dashboard:hx-pool-option-delete' option.pk %}"
-                      hx-target="#group-{{ group.pk }}" hx-swap="outerHTML">✕</button>
+                      hx-target="#group-{{ group.pk }}" hx-swap="outerHTML">{% icon "x" size=14 %}</button>
             </div>
           {% endif %}
         {% endfor %}

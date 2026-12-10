@@ -1,7 +1,8 @@
+{% load icons %}
 <div data-blocked-count="{{ blocked|length }}">
   {% if blocked %}
     <div class="card mb-4 border-red-200 bg-red-50 p-4">
-      <p class="label !text-red-700 mb-2">🔒 Bloklanganlar ({{ blocked|length }})</p>
+      <p class="label !text-red-700 mb-2 flex items-center gap-1.5">{% icon "lock" size=13 %} Bloklanganlar ({{ blocked|length }})</p>
       <ul class="divide-y divide-red-100">
         {% for row in blocked %}
           <li class="flex flex-wrap items-center gap-3 py-2 text-sm">
@@ -45,7 +46,7 @@
             <tr>
               <td class="px-3 py-2 sticky left-0 bg-white whitespace-nowrap">
                 <a href="{% url 'dashboard:course-student' row.user.pk %}" class="font-semibold text-gray-900 hover:text-coral-600">{{ row.name }}</a>
-                {% if row.online %}<span class="text-green-600" title="Hozir onlayn">●</span>{% endif %}
+                {% if row.online %}<span class="inline-block h-2 w-2 rounded-full bg-green-500" title="Hozir onlayn" aria-label="Hozir onlayn"></span>{% endif %}
               </td>
               {% for c in row.cells %}
                 <td class="px-1 py-1 text-center align-top">
@@ -90,7 +91,7 @@
           {% for row in rows %}
             <tr class="hover:bg-gray-50">
               <td class="px-4 py-3"><a href="{% url 'dashboard:course-student' row.user.pk %}" class="font-semibold text-gray-900 hover:text-coral-600">{{ row.name }}</a></td>
-              <td class="px-4 py-3">{% if row.enrollment.is_blocked %}<span class="text-red-600">🔒 blok</span>{% elif row.online %}<span class="text-green-600">● onlayn</span>{% else %}<span class="text-gray-400">oflayn</span>{% endif %}</td>
+              <td class="px-4 py-3">{% if row.enrollment.is_blocked %}<span class="inline-flex items-center gap-1 text-red-600">{% icon "lock" size=13 %} blok</span>{% elif row.online %}<span class="inline-flex items-center gap-1.5 text-green-700"><span class="inline-block h-2 w-2 rounded-full bg-green-500" aria-hidden="true"></span>onlayn</span>{% else %}<span class="text-gray-400">oflayn</span>{% endif %}</td>
               <td class="px-4 py-3 text-gray-600">{{ row.completed }}/{{ units|length }}</td>
               <td class="px-4 py-3 text-gray-600">{{ row.reading }}</td>
               <td class="px-4 py-3 text-gray-600">{{ row.listening }}</td>

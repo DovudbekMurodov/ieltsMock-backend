@@ -1,8 +1,9 @@
 {% extends "dashboard/base.html" %}
+{% load icons %}
 {% load charts %}
 {% block title %}{{ student.email|default:student }}{% endblock %}
 {% block eyebrow %}
-  <a href="{% url 'dashboard:user-list' %}" class="text-sm text-gray-400 hover:text-coral-600">← Students</a>
+  <a href="{% url 'dashboard:user-list' %}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}Students</a>
 {% endblock %}
 {% block heading %}{{ student.email|default:student }}{% endblock %}
 {% block subheading %}

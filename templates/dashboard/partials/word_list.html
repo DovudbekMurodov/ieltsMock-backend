@@ -1,3 +1,4 @@
+{% load icons %}
 <div id="words" class="space-y-2">
   {% if rejected %}
     <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
@@ -30,10 +31,10 @@
         <p class="text-[10px] text-gray-400">
           {% for part in word.example_parts %}{% if part.bold %}<strong class="text-coral-600">{{ part.text }}</strong>{% else %}{{ part.text }}{% endif %}{% endfor %}
         </p>
-        <button type="button" class="text-gray-300 hover:text-red-500 text-xs px-1 shrink-0" aria-label="Delete word"
+        <button type="button" class="icon-btn icon-btn--danger" aria-label="Delete word"
                 hx-delete="{% url 'dashboard:hx-word' word.pk %}"
                 hx-confirm="Delete {{ word.headword }}?"
-                hx-target="#words" hx-swap="outerHTML">✕</button>
+                hx-target="#words" hx-swap="outerHTML">{% icon "x" size=14 %}</button>
       </div>
     </div>
   {% empty %}

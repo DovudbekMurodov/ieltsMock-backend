@@ -1,4 +1,5 @@
 {% extends "dashboard/base.html" %}
+{% load icons %}
 {% block title %}Audio{% endblock %}
 {% block heading %}Audio library{% endblock %}
 {% block subheading %}
@@ -52,8 +53,8 @@
               {% if not asset.uses %}
                 <form method="post" action="{% url 'dashboard:audio-delete' asset.pk %}">
                   {% csrf_token %}
-                  <button class="text-gray-300 hover:text-red-500 text-xs" aria-label="Delete file"
-                          onclick="return confirm('Remove {{ asset.original_filename|escapejs }}?')">✕</button>
+                  <button class="icon-btn icon-btn--danger" aria-label="Delete file"
+                          onclick="return confirm('Remove {{ asset.original_filename|escapejs }}?')">{% icon "x" size=14 %}</button>
                 </form>
               {% else %}
                 <span class="text-[10px] text-gray-300">in use</span>

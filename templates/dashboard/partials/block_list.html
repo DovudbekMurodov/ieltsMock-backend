@@ -1,3 +1,4 @@
+{% load icons %}
 {% comment %}
   Block kinds are a type rather than inline markup on purpose: the published
   payload is JSON the app renders directly, so a stored HTML string would mean
@@ -11,7 +12,7 @@
 
       <div class="flex items-center gap-1.5 border-b border-gray-100 px-2 py-1.5">
         <button type="button" data-drag-handle
-                class="cursor-grab text-gray-300 hover:text-gray-500 px-1" aria-hidden="true">⠿</button>
+                class="icon-btn cursor-grab" aria-hidden="true">{% icon "grip-vertical" size=16 %}</button>
 
         <select class="input !py-1 !w-28 text-xs" name="kind" x-model="kind"
                 hx-post="{% url 'dashboard:hx-block' block.pk %}"
@@ -51,13 +52,13 @@
         </span>
 
         <div class="ml-auto flex items-center gap-1">
-          <button type="button" data-move="up" class="text-gray-300 hover:text-gray-600 px-1 text-xs" aria-label="Move up">↑</button>
-          <button type="button" data-move="down" class="text-gray-300 hover:text-gray-600 px-1 text-xs" aria-label="Move down">↓</button>
-          <button type="button" class="text-gray-300 hover:text-red-500 px-1 text-xs" aria-label="Delete"
+          <button type="button" data-move="up" class="icon-btn" aria-label="Move up">{% icon "arrow-up" size=14 %}</button>
+          <button type="button" data-move="down" class="icon-btn" aria-label="Move down">{% icon "arrow-down" size=14 %}</button>
+          <button type="button" class="icon-btn icon-btn--danger" aria-label="Delete"
                   hx-delete="{% url 'dashboard:hx-block' block.pk %}"
                   hx-confirm="Delete this block?"
                   hx-target="closest [data-id]"
-                  hx-swap="outerHTML">✕</button>
+                  hx-swap="outerHTML">{% icon "x" size=14 %}</button>
         </div>
       </div>
 

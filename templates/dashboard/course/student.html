@@ -1,8 +1,9 @@
 {% extends "dashboard/base.html" %}
+{% load icons %}
 {% load charts %}
 {% block title %}{{ student.email }} · EnglishUp{% endblock %}
 {% block eyebrow %}
-  <a href="{% url 'dashboard:course-panel' %}?level={{ enrollment.level.code }}" class="text-sm text-gray-400 hover:text-coral-600">← EnglishUp</a>
+  <a href="{% url 'dashboard:course-panel' %}?level={{ enrollment.level.code }}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-coral-600">{% icon "arrow-left" size=14 %}EnglishUp</a>
 {% endblock %}
 {% block heading %}{{ student.get_full_name|default:student.email }}{% endblock %}
 {% block subheading %}
@@ -10,7 +11,7 @@
     {{ student.email }} · {{ enrollment.level.code }} {{ enrollment.level.title }}
     · jami chiqishlar: {{ enrollment.leaves_count }}
     {% if not enrollment.is_active %} · <span class="text-red-600">ruxsat o'chirilgan</span>{% endif %}
-    {% if enrollment.is_blocked %} · <span class="text-red-600">🔒 bloklangan</span>{% endif %}
+    {% if enrollment.is_blocked %} · <span class="inline-flex items-center gap-1 text-red-600">{% icon "lock" size=13 %} bloklangan</span>{% endif %}
   </p>
 {% endblock %}
 
@@ -61,7 +62,7 @@
         <tr>
           <td class="px-4 py-2 font-semibold text-gray-800">U{{ row.unit.order }} · {{ row.unit.topic }}</td>
           <td class="px-4 py-2 text-gray-500">
-            {% if row.state == "locked" %}🔒{% elif row.state == "new" %}Yangi{% elif row.state == "done" %}✓{% else %}{{ row.cell.stage }}{% endif %}
+            {% if row.state == "locked" %}{% icon "lock" size=14 label="Yopiq" %}{% elif row.state == "new" %}Yangi{% elif row.state == "done" %}{% icon "check" size=16 stroke=2.25 label="Tugagan" %}{% else %}{{ row.cell.stage }}{% endif %}
           </td>
           <td class="px-4 py-2 text-gray-600">{{ row.cell.reading|default:"—" }}</td>
           <td class="px-4 py-2 text-gray-600">{{ row.cell.vocab|default:"—" }}</td>

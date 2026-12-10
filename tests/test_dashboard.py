@@ -434,3 +434,62 @@ def test_an_unpublished_draft_is_never_served_while_being_edited(staff_client, c
     staff_client.post(reverse("dashboard:hx-question-create", args=[group.pk]))
 
     assert client.get(reverse("api:test-detail", args=[draft.slug])).status_code == 404
+
+
+def test_sidebar_uses_one_svg_icon_set(staff_client):
+    html = staff_client.get(reverse("dashboard:overview")).content.decode()
+    nav = html[html.index('aria-label="Dashboard"') : html.index("</nav>")]
+    # Every nav link draws an inline SVG; no unicode glyphs or emoji left.
+    assert nav.count('class="nav-link') == nav.count('<span class="nav-icon"><svg')
+    for glyph in "◴▤▶✎◌♪◈✍◔◳◎○◑◆⇧▣":
+        assert glyph not in nav
+    assert 'aria-current="page"' in nav
+
+
+def test_icon_tag_hides_decorative_icons_and_names_labelled_ones():
+    from django.template import Context, Template, TemplateSyntaxError
+
+    out = Template('{% load icons %}{% icon "x" %}|{% icon "lock" label="Blocked" %}').render(
+        Context()
+    )
+    plain, labelled = out.split("|")
+    assert 'aria-hidden="true"' in plain and "role=" not in plain
+    assert 'role="img" aria-label="Blocked"' in labelled and "<title>Blocked</title>" in labelled
+    with pytest.raises(TemplateSyntaxError):
+        Template('{% load icons %}{% icon "nope" %}').render(Context())
+
+
+FOLDED_PAGES = {
+    # page that lost its own sidebar entry -> entry that now owns it
+    "dashboard:audio-library": "Listening",
+    "dashboard:speaking-sessions": "Grading",
+    "dashboard:band-scale-list": "Grading",
+    "dashboard:question-analysis": "Analytics",
+    "dashboard:attempt-list": "Students",
+    "dashboard:course-import": "EnglishUp course",
+}
+
+
+@pytest.mark.parametrize("name", FOLDED_PAGES)
+def test_folded_pages_still_open_and_highlight_their_parent(staff_client, name):
+    import re
+
+    response = staff_client.get(reverse(name))
+    assert response.status_code == 200
+    html = response.content.decode()
+    nav = html[html.index('aria-label="Dashboard"') : html.index("</nav>")]
+    active = re.search(r'nav-link--active"[^>]*>.*?<span class="truncate">([^<]+)<', nav, re.S)
+    assert active and active.group(1) == FOLDED_PAGES[name]
+
+
+def test_folded_pages_are_reachable_as_tabs(staff_client):
+    html = staff_client.get(reverse("dashboard:listening-list")).content.decode()
+    assert f'href="{reverse("dashboard:audio-library")}"' in html
+    html = staff_client.get(reverse("dashboard:grading-queue")).content.decode()
+    for name in ("dashboard:speaking-sessions", "dashboard:band-scale-list"):
+        assert f'href="{reverse(name)}"' in html
+
+
+def test_sidebar_hides_zero_counts(staff_client):
+    html = staff_client.get(reverse("dashboard:overview")).content.decode()
+    assert 'class="nav-count"' not in html
