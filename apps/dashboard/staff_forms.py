@@ -100,7 +100,7 @@ class StaffEditForm(forms.Form):
         from .permissions import role_of
 
         initial = {
-            "email": target.email,
+            "email": target.email or "",
             "first_name": target.first_name,
             "last_name": target.last_name,
             "role": role_of(target),
@@ -136,7 +136,7 @@ class DeleteForm(forms.Form):
 
     def clean_confirm(self):
         value = self.cleaned_data["confirm"].strip().lower()
-        if value != self.target.email.lower():
+        if value != (self.target.email or str(self.target)).lower():
             raise forms.ValidationError("The email does not match.")
         return value
 

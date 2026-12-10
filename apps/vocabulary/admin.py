@@ -2,7 +2,14 @@ from django.contrib import admin
 
 from apps.common.caching import bump_content_version
 
-from .models import UserWord, VocabularySection, VocabularyWord, WordFolder
+from .models import (
+    UserWord,
+    VocabularyCardResult,
+    VocabularyMistake,
+    VocabularySection,
+    VocabularyWord,
+    WordFolder,
+)
 from .publishing import publish_section
 
 
@@ -72,3 +79,36 @@ class WordFolderAdmin(admin.ModelAdmin):
     @admin.display(description="Words")
     def word_count(self, obj):
         return obj.words.count()
+
+
+# --- card results and mistakes ---------------------------------------------------
+
+
+class ReadOnlyAdmin(admin.ModelAdmin):
+    """Written only by the API; staff look but never edit."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(VocabularyCardResult)
+class VocabularyCardResultAdmin(ReadOnlyAdmin):
+    list_display = ("user", "day", "known", "user_word", "section_word", "answered_at")
+    list_filter = ("known",)
+    search_fields = ("user__email", "client_id")
+    list_select_related = ("user", "user_word", "section_word")
+    date_hierarchy = "day"
+
+
+@admin.register(VocabularyMistake)
+class VocabularyMistakeAdmin(ReadOnlyAdmin):
+    list_display = ("user", "user_word", "section_word", "misses", "in_folder", "added_at")
+    list_filter = ("in_folder",)
+    search_fields = ("user__email",)
+    list_select_related = ("user", "user_word", "section_word")

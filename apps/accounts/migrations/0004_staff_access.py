@@ -7,7 +7,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("accounts", "0002_user_avatar"),
+        ("accounts", "0003_email_optional"),
     ]
 
     operations = [
@@ -41,8 +41,8 @@ class Migration(migrations.Migration):
                         auto_created=True, primary_key=True, serialize=False, verbose_name="ID"
                     ),
                 ),
-                ("actor_email", models.EmailField(blank=True, max_length=254)),
-                ("target_email", models.EmailField(max_length=254)),
+                ("actor_email", models.CharField(blank=True, max_length=254)),
+                ("target_email", models.CharField(blank=True, max_length=254)),
                 (
                     "action",
                     models.CharField(

@@ -448,7 +448,7 @@ def test_backfill_gives_existing_staff_every_section(db):
     owner = User.objects.create_user(
         email="owner@example.com", password=PW, is_staff=True, is_superuser=True
     )
-    module = importlib.import_module("apps.accounts.migrations.0004_backfill_staff_access")
+    module = importlib.import_module("apps.accounts.migrations.0005_backfill_staff_access")
     module.forwards(global_apps, None)
     assert sorted(legacy.staff_access.sections) == sorted(ALL)
     assert not StaffAccess.objects.filter(user=owner).exists()

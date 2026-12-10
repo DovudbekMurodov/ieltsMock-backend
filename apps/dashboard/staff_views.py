@@ -46,9 +46,10 @@ SECTION_LABELS = dict(DashboardSection.choices)
 def audit(actor, target, action, detail=""):
     StaffAuditEvent.objects.create(
         actor=actor,
-        actor_email=actor.email if actor else "",
+        actor_email=(actor.email or str(actor)) if actor else "",
         target=target,
-        target_email=target.email,
+        # Telegram-only accounts have no email.
+        target_email=target.email or str(target),
         action=action,
         detail=detail[:300],
     )

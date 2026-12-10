@@ -211,10 +211,15 @@ def user_list(request):
         )
         # Staff have their own tab (Users -> Staff).
         .filter(is_staff=False)
+        .select_related("telegram")
         .order_by("-date_joined")
     )
     if query:
-        users = users.filter(Q(email__icontains=query) | Q(first_name__icontains=query))
+        users = users.filter(
+            Q(email__icontains=query)
+            | Q(first_name__icontains=query)
+            | Q(telegram__username__icontains=query.lstrip("@"))
+        )
 
     return render(
         request, "dashboard/user_list.html", page_context(request, users=users[:100], query=query)

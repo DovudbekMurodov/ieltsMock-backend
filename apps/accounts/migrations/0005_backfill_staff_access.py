@@ -19,6 +19,6 @@ def forwards(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("accounts", "0003_staff_access")]
+    dependencies = [("accounts", "0004_staff_access")]
 
     operations = [migrations.RunPython(forwards, migrations.RunPython.noop)]
