@@ -34,11 +34,11 @@ def fingerprint(*querysets) -> tuple:
     return tuple(parts)
 
 
-def cached_list(key: str, current: tuple, build):
+def cached_list(key: str, current: tuple, build, *, ttl: float = TTL_SECONDS):
     """Return the memoised value for ``key`` unless ``current`` moved or it expired."""
     now = time.monotonic()
     hit = _store.get(key)
-    if hit is not None and hit[0] == current and now - hit[1] < TTL_SECONDS:
+    if hit is not None and hit[0] == current and now - hit[1] < ttl:
         return hit[2]
     value = build()
     with _lock:

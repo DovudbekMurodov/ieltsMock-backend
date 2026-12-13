@@ -12,6 +12,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from apps.analytics.usage import usage_counts, with_counts
 from apps.common.conditional import make_conditional_funcs
 from apps.common.listcache import cached_list, fingerprint
 from apps.common.models import PublishStatus
@@ -46,6 +47,7 @@ def _list_rows(queryset):
     # questionCount is read out of the payload by Postgres (a JSON key lookup), so
     # the whole materialised test -- passages and all -- never leaves the database.
     rows = queryset.values(
+        "pk",
         "slug",
         "skill",
         "title",
@@ -64,6 +66,8 @@ def _list_rows(queryset):
 
     return [
         {
+            # Internal: lets the usage counts be joined on after the memo.
+            "_pk": row["pk"],
             "id": row["slug"],
             "skill": row["skill"],
             "title": row["title"],
@@ -113,7 +117,7 @@ def test_list(request):
         fingerprint(_published(), Test.objects.all(), Pack.objects.all()),
         lambda: _list_rows(queryset),
     )
-    results = visible_payloads(results, request.user)
+    results = with_counts(visible_payloads(results, request.user), usage_counts())
     response = Response({"count": len(results), "results": results})
     return cache_for_viewer(response, request, max_age=LIST_MAX_AGE)
 

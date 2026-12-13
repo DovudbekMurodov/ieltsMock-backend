@@ -3,6 +3,7 @@
 from django.urls import include, path
 
 from apps.analytics import progress_views as analytics_progress
+from apps.analytics import usage_views as test_usage
 from apps.analytics import views as analytics_views
 from apps.content import views as content_views
 from apps.speaking import session_views as speaking_sessions
@@ -29,6 +30,8 @@ urlpatterns = [
     path("track/", include("apps.tracking.urls")),
     path("tests/", content_views.test_list, name="test-list"),
     path("tests/<slug:slug>/", content_views.test_detail, name="test-detail"),
+    path("tests/<slug:slug>/stats/", test_usage.test_stats, name="test-stats"),
+    path("tests/<slug:slug>/view/", test_usage.test_view, name="test-view"),
     path("writing/", writing_views.task_list, name="writing-list"),
     path("writing/submissions/", writing_submissions.start, name="writing-start"),
     path("writing/submissions/mine/", writing_submissions.mine, name="writing-mine"),
