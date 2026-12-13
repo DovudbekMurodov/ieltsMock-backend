@@ -213,6 +213,18 @@ SITE_NAME = env("SITE_NAME", default="PrepPath")
 # a cross-site front end such as *.vercel.app would need None.
 TELEGRAM_NONCE_COOKIE_SAMESITE = env("TELEGRAM_NONCE_COOKIE_SAMESITE", default="Lax")
 
+# --- AI writing evaluation ------------------------------------------------------
+# Claude estimates a band for a submitted essay. Off unless a key is set: with
+# no key the evaluate endpoint answers 503 and the SPA hides the feature.
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
+WRITING_AI_MODEL = env("WRITING_AI_MODEL", default="claude-haiku-5-5")
+# Per signed-in student, per calendar day (TIME_ZONE). Guests cannot use it.
+WRITING_AI_DAILY_LIMIT = env.int("WRITING_AI_DAILY_LIMIT", default=5)
+# Across the whole site, per day: a ceiling on the bill if many accounts appear.
+WRITING_AI_SITE_DAILY_LIMIT = env.int("WRITING_AI_SITE_DAILY_LIMIT", default=300)
+# Seconds per API attempt. With one retry this stays under gunicorn's 60 s.
+WRITING_AI_TIMEOUT = env.float("WRITING_AI_TIMEOUT", default=25.0)
+
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
 CORS_ALLOWED_ORIGIN_REGEXES = env.list("CORS_ALLOWED_ORIGIN_REGEXES", default=[])

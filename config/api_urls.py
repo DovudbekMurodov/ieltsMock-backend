@@ -46,6 +46,11 @@ urlpatterns = [
         writing_submissions.model_answer,
         name="writing-model-answer",
     ),
+    path(
+        "writing/submissions/<int:pk>/evaluate/",
+        writing_submissions.evaluate,
+        name="writing-evaluate",
+    ),
     path("writing/<slug:slug>/", writing_views.task_detail, name="writing-detail"),
     path("speaking/", speaking_views.topic_list, name="speaking-list"),
     path("speaking/sessions/", speaking_sessions.start, name="speaking-session-start"),

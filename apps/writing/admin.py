@@ -1,6 +1,12 @@
 from django.contrib import admin
 
-from .models import WritingFeedback, WritingModelAnswer, WritingSubmission, WritingTask
+from .models import (
+    WritingAIEvaluation,
+    WritingFeedback,
+    WritingModelAnswer,
+    WritingSubmission,
+    WritingTask,
+)
 
 
 class WritingModelAnswerInline(admin.StackedInline):
@@ -35,3 +41,12 @@ class WritingSubmissionAdmin(admin.ModelAdmin):
 class WritingFeedbackAdmin(admin.ModelAdmin):
     list_display = ("submission", "overall", "grader", "created_at")
     readonly_fields = ("overall",)
+
+
+@admin.register(WritingAIEvaluation)
+class WritingAIEvaluationAdmin(admin.ModelAdmin):
+    list_display = ("submission", "overall", "requested_by", "model", "created_at")
+    list_filter = ("model",)
+    search_fields = ("requested_by__email", "submission__task__slug")
+    date_hierarchy = "created_at"
+    readonly_fields = [f.name for f in WritingAIEvaluation._meta.fields]

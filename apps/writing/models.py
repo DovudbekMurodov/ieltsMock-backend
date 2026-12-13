@@ -178,3 +178,41 @@ def mark_submitted(submission) -> None:
     submission.status = SubmissionStatus.SUBMITTED
     submission.submitted_at = submission.submitted_at or timezone.now()
     submission.save()
+
+
+class WritingAIEvaluation(TimeStampedModel):
+    """Claude's estimate of a submission's band, with brief feedback.
+
+    Stored once per submission so reopening a result never calls the API
+    again. Kept apart from ``WritingFeedback`` on purpose: a human grader's
+    marks are authoritative and move the submission out of the queue; this is
+    an instant estimate that does neither.
+    """
+
+    submission = models.OneToOneField(
+        WritingSubmission, on_delete=models.CASCADE, related_name="ai_evaluation"
+    )
+    # Who asked for it, kept so the daily quota survives a deleted submission.
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="writing_ai_evaluations",
+    )
+    task_achievement = models.DecimalField(max_digits=2, decimal_places=1)
+    coherence_cohesion = models.DecimalField(max_digits=2, decimal_places=1)
+    lexical_resource = models.DecimalField(max_digits=2, decimal_places=1)
+    grammatical_range = models.DecimalField(max_digits=2, decimal_places=1)
+    overall = models.DecimalField(max_digits=2, decimal_places=1)
+    summary = models.TextField(blank=True)
+    weak_points = models.JSONField(default=list)
+    advice = models.JSONField(default=list)
+    model = models.CharField(max_length=64)
+    input_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        indexes = [models.Index(fields=["requested_by", "created_at"])]
+
+    def __str__(self):
+        return f"{self.submission} -> AI {self.overall}"
