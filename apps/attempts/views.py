@@ -41,9 +41,7 @@ def _get_owned_attempt(request, pk) -> TestAttempt:
     Telling a caller that an attempt exists but is not theirs leaks that the id
     is real.
     """
-    attempt = get_object_or_404(
-        TestAttempt.objects.select_related("test", "band_scale"), pk=pk
-    )
+    attempt = get_object_or_404(TestAttempt.objects.select_related("test", "band_scale"), pk=pk)
     user, guest_id = _viewer(request)
     if not attempt.owned_by(user=user, guest_id=guest_id) and not request.user.is_staff:
         from django.http import Http404
@@ -153,7 +151,11 @@ def review(request, pk):
             {"detail": "Submit the attempt before reviewing it."},
             status=status.HTTP_409_CONFLICT,
         )
+    return Response(review_payload(attempt))
 
+
+def review_payload(attempt) -> dict:
+    """The per-question breakdown, shared by the owner's review and a share link."""
     questions = (
         Question.objects.filter(test=attempt.test)
         .select_related("group")
@@ -183,33 +185,31 @@ def review(request, pk):
             }
         )
 
-    return Response(
-        {
-            "id": attempt.id,
-            "testId": attempt.test.slug,
-            "skill": attempt.test.skill,
-            "title": attempt.test.title,
-            "status": attempt.status,
-            "rawScore": attempt.raw_score,
-            "rawTotal": attempt.raw_total,
-            "percent": str(attempt.percent) if attempt.percent is not None else None,
-            "timeLimitMinutes": attempt.test.time_limit_minutes,
-            "durationSeconds": attempt.duration_seconds,
-            "overtimeSeconds": attempt.overtime_seconds,
-            **bands.payload(
-                bands.BandEstimate(
-                    band=attempt.band,
-                    band_low=attempt.band_low,
-                    band_high=attempt.band_high,
-                    confidence=attempt.band_confidence,
-                    scaled_raw=bands.scale_raw(attempt.raw_score or 0, attempt.raw_total or 0),
-                    scale_id=attempt.band_scale_id,
-                )
-            ),
-            "questions": items,
-            "sections": sections,
-        }
-    )
+    return {
+        "id": attempt.id,
+        "testId": attempt.test.slug,
+        "skill": attempt.test.skill,
+        "title": attempt.test.title,
+        "status": attempt.status,
+        "rawScore": attempt.raw_score,
+        "rawTotal": attempt.raw_total,
+        "percent": str(attempt.percent) if attempt.percent is not None else None,
+        "timeLimitMinutes": attempt.test.time_limit_minutes,
+        "durationSeconds": attempt.duration_seconds,
+        "overtimeSeconds": attempt.overtime_seconds,
+        **bands.payload(
+            bands.BandEstimate(
+                band=attempt.band,
+                band_low=attempt.band_low,
+                band_high=attempt.band_high,
+                confidence=attempt.band_confidence,
+                scaled_raw=bands.scale_raw(attempt.raw_score or 0, attempt.raw_total or 0),
+                scale_id=attempt.band_scale_id,
+            )
+        ),
+        "questions": items,
+        "sections": sections,
+    }
 
 
 @extend_schema(

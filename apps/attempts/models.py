@@ -25,7 +25,10 @@ class TestAttempt(TimeStampedModel):
     __test__ = False
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE,
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
         related_name="attempts",
     )
     guest_id = models.UUIDField(null=True, blank=True, db_index=True)
@@ -39,7 +42,9 @@ class TestAttempt(TimeStampedModel):
     )
 
     status = models.CharField(
-        max_length=16, choices=AttemptStatus.choices, default=AttemptStatus.IN_PROGRESS,
+        max_length=16,
+        choices=AttemptStatus.choices,
+        default=AttemptStatus.IN_PROGRESS,
         db_index=True,
     )
     started_at = models.DateTimeField(default=timezone.now)
@@ -114,3 +119,46 @@ class AttemptAnswer(models.Model):
 
     def __str__(self):
         return f"Q{self.question_number} = {self.raw_value[:30]}"
+
+
+def new_share_token() -> str:
+    import secrets
+
+    return secrets.token_urlsafe(16)
+
+
+class AttemptShare(TimeStampedModel):
+    """A link that lets other signed-in users open one finished attempt.
+
+    Turning sharing off keeps the row, so turning it back on gives the same
+    link and the owner's block list survives.
+    """
+
+    attempt = models.OneToOneField(TestAttempt, on_delete=models.CASCADE, related_name="share")
+    token = models.CharField(max_length=32, unique=True, default=new_share_token, editable=False)
+    enabled = models.BooleanField(default=True)
+
+    def __str__(self):
+        return f"share of attempt {self.attempt_id}"
+
+
+class AttemptShareViewer(models.Model):
+    """Someone who opened a shared attempt, so its owner can see and block them."""
+
+    share = models.ForeignKey(AttemptShare, on_delete=models.CASCADE, related_name="viewers")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="shared_attempt_visits"
+    )
+    first_seen_at = models.DateTimeField(default=timezone.now)
+    last_seen_at = models.DateTimeField(default=timezone.now)
+    visits = models.PositiveIntegerField(default=1)
+    blocked = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ("-last_seen_at",)
+        constraints = [
+            models.UniqueConstraint(fields=["share", "user"], name="unique_share_viewer"),
+        ]
+
+    def __str__(self):
+        return f"{self.user} on {self.share}"
