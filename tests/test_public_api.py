@@ -296,9 +296,10 @@ def test_a_304_never_loads_the_payload(seeded_content, client, django_assert_num
 
 
 def test_list_does_not_scale_with_question_count(seeded_content, client, django_assert_num_queries):
-    # Three fingerprint aggregates plus one list query, regardless of how many
-    # tests or questions exist (see apps/common/listcache.py).
-    with django_assert_num_queries(4):
+    # Three fingerprint aggregates, one list query and the two usage-count
+    # GROUP BYs, regardless of how many tests, questions or attempts exist
+    # (see apps/common/listcache.py and apps/analytics/usage.py).
+    with django_assert_num_queries(6):
         client.get(reverse("api:test-list"))
 
 

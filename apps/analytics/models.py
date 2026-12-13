@@ -133,3 +133,33 @@ class UserProgress(models.Model):
 
     def __str__(self):
         return f"{self.user} / {self.skill}"
+
+
+class TestView(models.Model):
+    """One viewer opening one test on one day.
+
+    The unique constraint is the debounce: a reload, a second tab or a return
+    visit later the same day hits the constraint and counts nothing, so the
+    view count reads as "people who opened it, per day" rather than "requests".
+    ``viewer`` is ``u:<user id>``, ``g:<guest uuid>`` or ``ip:<salted hash>``;
+    never a raw address.
+    """
+
+    # pytest collects any class named Test*; this model is not a test case.
+    __test__ = False
+
+    test = models.ForeignKey("content.Test", on_delete=models.CASCADE, related_name="views")
+    viewer = models.CharField(max_length=80)
+    date = models.DateField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ("-date",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["test", "viewer", "date"], name="unique_test_view_per_viewer_day"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.test_id} {self.viewer} {self.date}"
